@@ -16,6 +16,7 @@ In `ordina.html`, `NUMERO` è vuoto apposta: WhatsApp chiede a chi inviare, cos�
 - **Stampa**: foglio per ordine, o per tutti gli ordini del giorno, con allergie e dosi ricalcolate sui pezzi ordinati.
 - **Ricettario**: dosi per prodotto, a mano o da CSV (`ricetta;resa;ingrediente;quantita;unita`, unità g, kg, ml, l, pz).
 - **Magazzino**: giacenza, impegnato e disponibile per articolo; lotti con scadenza; filtri sotto scorta, in scadenza, scaduti. Un ordine "pronto" consuma prima il lotto che scade prima, salta gli scaduti e registra i lotti usati; se torna indietro le quantità rientrano negli stessi lotti.
+- **Semilavorati e prodotti finiti**: "Produci" scala gli ingredienti e carica un lotto. Ordini, consumi e stampa usano prima ciò che è già pronto, in ordine di ritiro, e la ricetta solo per la parte che manca. Le regole stanno due volte, in `schema.sql` (scarichi veri) e in `index.html` (previsioni e prova): vanno cambiate insieme.
 - **Consumi**: ordini confermati × ricette in un periodo, confrontati con le scorte, con lista della spesa.
 
 ## Database
