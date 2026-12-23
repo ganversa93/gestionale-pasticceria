@@ -46,7 +46,7 @@ main{padding:26px max(4vw,16px) 70px;max-width:1500px;margin:auto}
 .ord{border-top:1px solid var(--riga);padding:12px 0}
 .ord header{display:flex;justify-content:space-between;gap:10px}
 .tag{font-size:13px;padding:1px 8px;border-radius:12px;background:#ecebf5;white-space:nowrap}
-.tag.bozza{background:#ffe9b8}.tag.pronto,.tag.ritirato{background:#dcefe4}.tag.annullato{background:#eee;color:#555}
+.tag.sc{background:#fbdadf}.tag.bozza{background:#ffe9b8}.tag.pronto,.tag.ritirato{background:#dcefe4}.tag.annullato{background:#eee;color:#555}
 .muted{color:var(--grigio)}.warn{color:var(--rosso);font-weight:600}.ok{color:var(--verde);font-weight:600}
 .small{font-size:15px}
 .ord .row{margin-top:8px}
@@ -66,6 +66,7 @@ label.in{display:flex;gap:8px;align-items:center;min-height:44px}
 .ricette{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:24px 32px}
 .ric{border-top:3px solid var(--rosa);padding-top:12px}
 .ric ul{padding:0;margin:10px 0;list-style:none}.ric li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+.lotti{background:var(--rosa2);border-radius:12px;padding:6px 16px}.lotto{display:grid;grid-template-columns:140px 100px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0}.lotto+.lotto{border-top:1px solid var(--rosa)}
 dialog{border:0;border-radius:16px;padding:22px;width:min(680px,calc(100vw - 24px));max-height:92vh;overflow:auto;color:var(--blu)}
 dialog::backdrop{background:#0b044999}
 form{display:grid;gap:14px}
@@ -82,7 +83,20 @@ blockquote{margin:0;padding:12px;background:var(--rosa2);border-radius:10px;whit
  h1{font-size:28px}.two{grid-template-columns:minmax(0,1fr)}
  .st thead{display:none}.st tr{display:block;padding:10px 0;border-bottom:1px solid var(--riga)}
  .st td{display:flex;justify-content:space-between;gap:14px;border:0;padding:3px 0;text-align:right;white-space:normal}
+ .st td:not([data-l])::before{display:none}.st td:not([data-l]){display:block;text-align:left;padding-top:8px}.det{margin-top:-10px}
+ .lotto{grid-template-columns:1fr auto}.lotto>:nth-child(n+3){grid-column:1/-1}
  .st td::before{content:attr(data-l);color:var(--grigio);font-weight:400;text-align:left}
+}
+#stampa{display:none}
+@media print{
+ @page{margin:14mm}
+ body>*{display:none!important}body>#stampa{display:block!important}
+ #stampa{color:#000;font-size:11.5pt}
+ .foglio{break-after:page}.foglio:last-child{break-after:auto}
+ .foglio h1{font-size:22pt}.foglio h2{font-size:15pt;margin:16px 0 4px}.foglio>p{margin-top:4px}
+ .foglio .alle{border:2.5px solid #000;padding:8px 12px;font-size:14pt;font-weight:600;margin:12px 0}
+ .foglio table{break-inside:avoid}.foglio td,.foglio th{padding:4px 8px;border-bottom:1px solid #999;background:none}
+ .foglio h2{break-after:avoid}
 }
 </style>
 </head>
@@ -92,6 +106,7 @@ blockquote{margin:0;padding:12px;background:var(--rosa2);border-radius:10px;whit
 <div class="demo" id="demo"></div>
 <main id="main"></main>
 <dialog id="dlg" aria-labelledby="dlgt"></dialog>
+<div id="stampa"></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script>
@@ -119,20 +134,22 @@ let tt;const toast=m=>{$('#toast').textContent=m;clearTimeout(tt);tt=setTimeout(
    La chiave pubblica può stare qui: l'accesso è protetto dalle regole in supabase/schema.sql. */
 const SB_URL='https://wuklilzqncaocqqeqkxs.supabase.co',SB_KEY='sb_publishable_5CXWB-YPL6xjue27Gyyfwg_hx3bdj15';
 const sb=window.supabase?.createClient(SB_URL,SB_KEY);
-const KEY='pasticceria-v1';
+const KEY='pasticceria-v2';
 const STATI={bozza:'Da confermare',confermato:'Confermato',pronto:'Pronto',ritirato:'Ritirato',annullato:'Annullato'};
 const FONTI={shop:'Shop online',whatsapp:'WhatsApp',manuale:'Inserito a mano'};
 function esempi(){
-  const I=(id,nome,unita,scorta,minimo,gg)=>({id,nome,unita,scorta,minimo,scadenza:gg?piu(oggi(),gg):''});
+  /* lotti: [quantità, giorni alla scadenza, codice] */
+  const lotti=[],I=(id,nome,unita,minimo,...l)=>{l.forEach(([qta,gg,codice],n)=>lotti.push({id:`${id}-${n+1}`,ing:id,codice,qta,scadenza:gg===null?'':piu(oggi(),gg),caricato:piu(oggi(),-20)}));return{id,nome,unita,minimo,scorta:l.reduce((t,x)=>t+x[0],0)}};
   const P=(id,nome,prezzo,resa,ing,note)=>({id,nome,prezzo,resa,note,esempio:true,ingredienti:Object.entries(ing).map(([ing,qta])=>({ing,qta}))});
   const ap=n=>{let d=piu(oggi(),n);return dt(d).getDay()===1?piu(d,1):d};
   const O=(cliente,fonte,n,ora,righe,stato='confermato',x={})=>({id:uid(),cliente,fonte,data:ap(n),ora,righe:righe.map(([prod,qta])=>({prod,qta})),stato,telefono:'',allergie:'',note:'',originale:'',scarico:null,...x});
   return{demo:true,ingredienti:[
-    I('farina','Farina 00','g',9000,5000,90),I('mais','Farina di mais','g',900,1000,60),I('zucchero','Zucchero','g',6000,3000),
-    I('burro','Burro','g',1600,2000,9),I('uova','Uova','pz',24,30,6),I('mandorle','Mandorle','g',1800,1000,120),
-    I('nocciolata','Nocciolata','g',1200,800,150),I('albicocca','Confettura di albicocca','g',2000,1000,200),I('bosco','Confettura ai frutti di bosco','g',700,1000,200),
-    I('cacao','Cacao amaro','g',500,300,300),I('sale','Sale nero di Cipro','g',80,30),I('gocce','Gocce di cioccolato','g',900,500,180),
-    I('uvetta','Uvetta','g',400,300,100),I('finocchietto','Semi di finocchietto','g',60,30,200),I('olio','Olio extravergine','ml',1500,1000,240)],
+    I('farina','Farina 00','g',5000,[4000,25,'F2611'],[5000,90,'F2702']),I('mais','Farina di mais','g',500,[300,-4,'M118'],[600,60,'M131']),I('zucchero','Zucchero','g',3000,[6000,null,'Z77']),
+    I('burro','Burro','g',2000,[600,3,'B904'],[1000,16,'B911']),I('uova','Uova','pz',30,[6,1,'U51'],[24,12,'U52']),I('mandorle','Mandorle','g',1000,[1800,120,'MD8']),
+    I('nocciolata','Nocciolata','g',800,[1200,150,'N20']),I('albicocca','Confettura di albicocca','g',1000,[2000,200,'CA5']),I('bosco','Confettura ai frutti di bosco','g',1000,[700,200,'CB3']),
+    I('cacao','Cacao amaro','g',300,[500,300,'K12']),I('sale','Sale nero di Cipro','g',30,[80,null,'S1']),I('gocce','Gocce di cioccolato','g',500,[900,180,'G44']),
+    I('uvetta','Uvetta','g',300,[100,-2,'UV6'],[400,100,'UV7']),I('finocchietto','Semi di finocchietto','g',30,[60,200,'FI2']),I('olio','Olio extravergine','ml',1000,[1500,240,'OL9'])],
+  lotti,
   prodotti:[
     P('sbri','Sbrisolona classica',12,4,{farina:800,mais:400,zucchero:600,burro:700,mandorle:600,uova:4}),
     P('sbrica','Sbrisolona al cacao e sale nero di Cipro',12,4,{farina:700,mais:400,zucchero:600,burro:700,mandorle:500,cacao:120,sale:12,uova:4}),
@@ -152,33 +169,35 @@ function esempi(){
     O('Silvia Moro','whatsapp',10,'10:00',[['crobo',1],['croal',1]]),
     O('Chiara Dal Lago','whatsapp',4,'10:00',[['croal',1]],'bozza',{originale:'Ciao Giacomo, sono Chiara Dal Lago! Vorrei una crostata all’albicocca, passo verso le 10. Grazie'})]};
 }
-const valido=d=>d&&['ingredienti','prodotti','ordini'].every(k=>Array.isArray(d[k]));
+const valido=d=>d&&['ingredienti','prodotti','ordini','lotti'].every(k=>Array.isArray(d[k]));
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(valido(d))return d}catch(e){}return esempi()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Attenzione: il browser non riesce a salvare i dati. Scarica un backup.')}}
-let db={ingredienti:[],prodotti:[],ordini:[]};
+let db={ingredienti:[],prodotti:[],ordini:[],lotti:[]};
 const copia=x=>structuredClone(x);
 const locale={
   carica(){db=load()},
   async salva(tab,x){
     const v=db[tab].find(y=>y.id===x.id);
     const tocca=tab==='ordini'&&(!v||JSON.stringify(v.righe)!==JSON.stringify(x.righe)||fatto(v.stato)!==fatto(x.stato));
+    if(tab==='lotti')ing(x.ing).scorta+=x.qta-(v?v.qta:0);
     if(v)Object.assign(v,x);else db[tab].push(x);
     if(tocca)allineaScorte(v||x);
     save();
   },
-  async elimina(tab,x){if(tab==='ordini')allineaScorte(Object.assign(x,{stato:'annullato'}));db[tab]=db[tab].filter(y=>y.id!==x.id);save()},
-  async movimento(id,q){ing(id).scorta+=q;save()},
+  async elimina(tab,x){if(tab==='ordini')allineaScorte(Object.assign(x,{stato:'annullato'}));if(tab==='lotti')ing(x.ing).scorta-=x.qta;if(tab==='ingredienti')db.lotti=db.lotti.filter(l=>l.ing!==x.id);db[tab]=db[tab].filter(y=>y.id!==x.id);save()},
+  async preleva(id,q){prelevaLocale(id,q);save()},
+  async scaricaLotto(id,q){const l=lot(id);if(!l||q>l.qta+1e-9)throw new Error('Nel lotto non c’è abbastanza quantità');l.qta-=q;ing(l.ing).scorta-=q;save()},
   async importa(ingr,prodotti){for(const x of ingr)await this.salva('ingredienti',x);for(const x of prodotti)await this.salva('prodotti',x)}
 };
-const CAMPI={ingredienti:['id','nome','unita','scorta','minimo','scadenza'],prodotti:['id','nome','prezzo','resa','note','esempio','ingredienti'],ordini:['id','cliente','telefono','fonte','data','ora','righe','allergie','note','originale','stato']};
+const CAMPI={ingredienti:['id','nome','unita','scorta','minimo'],lotti:['id','ing','codice','qta','scadenza','caricato'],prodotti:['id','nome','prezzo','resa','note','esempio','ingredienti'],ordini:['id','cliente','telefono','fonte','data','ora','righe','allergie','note','originale','stato']};
 const riga=(tab,x)=>Object.fromEntries(CAMPI[tab].filter(k=>x[k]!==undefined).map(k=>[k,(k==='data'||k==='scadenza')&&!x[k]?null:x[k]]));
 const ok=async q=>{const{data,error}=await q;if(error)throw error;return data};
 const online={
   async carica(){
     /* a pagine di 1000: è il massimo che l'API restituisce per volta */
     const tutto=async tab=>{const r=[];for(let da=0;;da+=1000){const p=await ok(sb.from(tab).select('*').order('id').range(da,da+999));r.push(...p);if(p.length<1000)return r}};
-    const[i,p,o]=await Promise.all(['ingredienti','prodotti','ordini'].map(tutto));
-    db={ingredienti:i.map(x=>({...x,scadenza:x.scadenza||''})),prodotti:p.sort((a,b)=>a.nome.localeCompare(b.nome)),ordini:o.map(x=>({...x,data:x.data||''}))};
+    const[i,p,o,l]=await Promise.all(['ingredienti','prodotti','ordini','lotti'].map(tutto));
+    db={ingredienti:i,lotti:l.map(x=>({...x,scadenza:x.scadenza||''})),prodotti:p.sort((a,b)=>a.nome.localeCompare(b.nome)),ordini:o.map(x=>({...x,data:x.data||''}))};
   },
   async salva(tab,x){
     const v=db[tab].find(y=>y.id===x.id),r=riga(tab,x);
@@ -191,7 +210,8 @@ const online={
     await this.carica();
   },
   async elimina(tab,x){await ok(sb.from(tab).delete().eq('id',x.id));await this.carica()},
-  async movimento(id,q){await ok(sb.rpc('movimento',{ingrediente:id,quantita:q}));await this.carica()},
+  async preleva(id,q){await ok(sb.rpc('preleva',{ingrediente:id,quantita:q}));await this.carica()},
+  async scaricaLotto(id,q){await ok(sb.rpc('scarica_lotto',{lotto:id,quantita:q}));await this.carica()},
   async importa(ingr,prodotti){
     if(ingr.length)await ok(sb.from('ingredienti').upsert(ingr.map(x=>riga('ingredienti',x))));
     if(prodotti.length)await ok(sb.from('prodotti').upsert(prodotti.map(x=>riga('prodotti',x))));
@@ -202,7 +222,7 @@ let S=null;
 function errore(e){
   console.error(e);
   const m=String(e?.message||e);
-  if(['PGRST205','PGRST202','42P01'].includes(e?.code))return'Il database non è ancora pronto: esegui supabase/schema.sql nell’SQL Editor di Supabase.';
+  if(['PGRST205','PGRST202','42P01'].includes(e?.code))return'Il database va aggiornato: esegui l’ultima versione di supabase/schema.sql nell’SQL Editor di Supabase.';
   if(e?.code==='23505')return'Esiste già un elemento con questo nome.';
   if(e?.code==='42501')return'Il tuo utente non è autorizzato.';
   if(/invalid login/i.test(m))return'Email o password non corretta.';
@@ -210,7 +230,7 @@ function errore(e){
   if(/fetch|network/i.test(m))return'Connessione assente: riprova quando torna la rete.';
   return'Operazione non riuscita: '+m;
 }
-const ing=id=>db.ingredienti.find(x=>x.id===id),prod=id=>db.prodotti.find(x=>x.id===id),ord=id=>db.ordini.find(x=>x.id===id);
+const ing=id=>db.ingredienti.find(x=>x.id===id),prod=id=>db.prodotti.find(x=>x.id===id),ord=id=>db.ordini.find(x=>x.id===id),lot=id=>db.lotti.find(x=>x.id===id);
 
 /* ---------- logica ---------- */
 function consumo(righe){
@@ -219,11 +239,24 @@ function consumo(righe){
   return t;
 }
 const fatto=s=>s==='pronto'||s==='ritirato';
-/* Le scorte scendono quando un ordine diventa "pronto" e tornano su se si torna indietro.
-   scarico conserva le quantità tolte, così una modifica alla ricetta non falsa il ripristino. */
+/* ---------- giacenze e lotti ---------- */
+const scaduto=l=>!!l.scadenza&&l.scadenza<oggi();
+const perScadenza=(a,b)=>(a.scadenza||'9999').localeCompare(b.scadenza||'9999')||(a.caricato||'').localeCompare(b.caricato||'')||a.id.localeCompare(b.id);
+const lottiDi=id=>db.lotti.filter(l=>l.ing===id&&l.qta>1e-6).sort(perScadenza);
+const senzaLotto=i=>{const r=i.scorta-db.lotti.reduce((t,l)=>t+(l.ing===i.id?l.qta:0),0);return Math.abs(r)<1e-6?0:r};
+const usabile=i=>i.scorta-lottiDi(i.id).filter(scaduto).reduce((t,l)=>t+l.qta,0);
+const impegni=()=>consumo(db.ordini.filter(o=>o.stato==='confermato').flatMap(o=>o.righe));
+/* Stessa regola di preleva() in supabase/schema.sql, usata solo nella modalità di prova */
+function prelevaLocale(id,q){
+  const i=ing(id),usati=[];let resto=q;if(!i)return usati;
+  for(const l of lottiDi(id).filter(l=>!scaduto(l))){if(resto<=1e-9)break;const x=Math.min(l.qta,resto);l.qta-=x;resto-=x;usati.push({lotto:l.id,codice:l.codice,ing:id,qta:x})}
+  i.scorta-=q;return usati;
+}
+/* Le scorte scendono quando un ordine diventa "pronto" e tornano sugli stessi lotti se si torna indietro. */
 function allineaScorte(o){
-  if(o.scarico){for(const[k,q]of Object.entries(o.scarico)){const i=ing(k);if(i)i.scorta+=q}o.scarico=null}
-  if(fatto(o.stato)){o.scarico=consumo(o.righe);for(const[k,q]of Object.entries(o.scarico)){const i=ing(k);if(i)i.scorta-=q}}
+  if(o.scarico){for(const[k,q]of Object.entries(o.scarico)){const i=ing(k);if(i)i.scorta+=q}for(const u of o.lotti||[]){const l=lot(u.lotto);if(l)l.qta+=u.qta}}
+  o.scarico=null;o.lotti=null;
+  if(fatto(o.stato)){o.scarico=consumo(o.righe);o.lotti=Object.entries(o.scarico).flatMap(([k,q])=>prelevaLocale(k,q))}
 }
 /* Fabbisogno nel periodo. Gli ordini aperti precedenti al periodo impegnano già una parte delle scorte. */
 function fabbisogno(da,a,bozze){
@@ -234,11 +267,11 @@ function fabbisogno(da,a,bozze){
     for(const[k,q]of Object.entries(consumo(o.righe))){
       const v=r[k]??={prima:0,serve:0,giorni:{},manca:''};
       if(dentro){v.serve+=q;v.giorni[o.data]=(v.giorni[o.data]||0)+q}else v.prima+=q;
-      if(!v.manca&&ing(k)&&v.prima+v.serve>ing(k).scorta+1e-6)v.manca=o.data;
+      if(!v.manca&&ing(k)&&v.prima+v.serve>usabile(ing(k))+1e-6)v.manca=o.data;
     }
     if(dentro)for(const x of o.righe)pezzi[x.prod]=(pezzi[x.prod]||0)+x.qta;
   }
-  return{pezzi,righe:Object.entries(r).filter(([k,v])=>ing(k)&&v.serve>0).map(([k,v])=>({i:ing(k),...v,resta:ing(k).scorta-v.prima-v.serve})).sort((x,y)=>(x.resta>=-1e-6)-(y.resta>=-1e-6)||x.i.nome.localeCompare(y.i.nome))};
+  return{pezzi,righe:Object.entries(r).filter(([k,v])=>ing(k)&&v.serve>0).map(([k,v])=>({i:ing(k),...v,uso:usabile(ing(k)),resta:usabile(ing(k))-v.prima-v.serve})).sort((x,y)=>(x.resta>=-1e-6)-(y.resta>=-1e-6)||x.i.nome.localeCompare(y.i.nome))};
 }
 function avvisoOrario(data,ora){
   if(!data)return'';
@@ -334,7 +367,7 @@ function importaRicette(txt){
     const somma=new Map();
     for(const x of r.ing){
       let e=[...db.ingredienti,...nuovi].find(i=>norm(i.nome)===norm(x.nome));
-      if(!e){e={id:uid(),nome:x.nome,unita:x.unita,scorta:0,minimo:0,scadenza:''};nuovi.push(e)}
+      if(!e){e={id:uid(),nome:x.nome,unita:x.unita,scorta:0,minimo:0};nuovi.push(e)}
       somma.set(e.id,(somma.get(e.id)||0)+x.qta);
     }
     const ingredienti=[...somma].map(([ing,qta])=>({ing,qta}));
@@ -346,7 +379,7 @@ function importaRicette(txt){
 
 /* ---------- schermate ---------- */
 const VISTE={calendario:'Calendario',ordini:'Ordini',ricette:'Ricettario',magazzino:'Magazzino',consumi:'Consumi'};
-const st={vista:'calendario',mese:oggi().slice(0,7),giorno:oggi(),filtro:'aperti',cerca:'',da:oggi(),a:piu(oggi(),7),bozze:false,wa:''};
+const st={vista:'calendario',mese:oggi().slice(0,7),giorno:oggi(),filtro:'aperti',cerca:'',da:oggi(),a:piu(oggi(),7),bozze:false,wa:'',mag:'tutti',magC:'',entro:15,aperti:new Set()};
 const nomi=o=>o.righe.map(r=>`${r.qta} × ${prod(r.prod)?.nome||'prodotto eliminato'}`).join(', ');
 const totale=o=>o.righe.reduce((n,r)=>n+(prod(r.prod)?.prezzo||0)*r.qta,0);
 const perData=(a,b)=>(a.data||'9999').localeCompare(b.data||'9999')||(a.ora||'99').localeCompare(b.ora||'99');
@@ -356,8 +389,29 @@ function scheda(o,conData){
   return`<article class="ord"><header><button class="link" data-act="ordine" data-id="${esc(o.id)}">${esc(o.cliente||'Cliente da indicare')}</button><span><span class="tag ${esc(o.stato)}">${STATI[o.stato]}</span></span></header>
   <p>${conData?`<b class="${o.data&&o.data<oggi()&&!fatto(o.stato)&&o.stato!=='annullato'?'warn':''}">${o.data?esc(quando(o.data)):'Data da indicare'}</b> `:''}${o.ora?`ore ${esc(o.ora)}`:'orario da concordare'}</p>
   <p>${esc(nomi(o))||'<span class="warn">Nessun prodotto</span>'}</p>${o.allergie?`<p class="warn">Attenzione: ${esc(o.allergie)}</p>`:''}${o.note?`<p class="small">${esc(o.note)}</p>`:''}
-  <p class="muted small">${FONTI[o.fonte]}, ${eur(totale(o))}</p>${n?`<div class="row"><button class="btn" data-act="avanza" data-id="${esc(o.id)}">${n[1]}</button></div>`:''}</article>`;
+  <p class="muted small">${FONTI[o.fonte]}, ${eur(totale(o))}</p><div class="row">${n?`<button class="btn" data-act="avanza" data-id="${esc(o.id)}">${n[1]}</button>`:''}<button class="btn" data-act="stampa" data-id="${esc(o.id)}">Stampa</button></div></article>`;
 }
+const dataLotto=l=>{
+  if(!l.scadenza)return'<span class="muted">Non indicata</span>';
+  const g=Math.round((dt(l.scadenza)-dt(oggi()))/864e5),t=g<0?`scaduto da ${-g} gg`:g===0?'scade oggi':g===1?'scade domani':`tra ${g} gg`;
+  return`<span class="${g<0?'warn':''}">${fmtD(l.scadenza,{day:'numeric',month:'short',year:'numeric'})} <span class="tag ${g<0?'sc':g<=7?'bozza':''}">${t}</span></span>`;
+};
+const azioniLotto=l=>`<div class="row"><button class="btn" data-act="lotto" data-id="${esc(l.id)}">Modifica</button><button class="btn ${scaduto(l)?'danger':''}" data-act="scarta" data-id="${esc(l.id)}">Scarta</button></div>`;
+/* Foglio di produzione: dosi del ricettario ricalcolate sui pezzi ordinati */
+function foglio(o){
+  const tab=t=>`<table><tbody>${Object.entries(t).map(([k,q])=>`<tr><td>${esc(ing(k)?.nome||'articolo eliminato')}</td><td class="num"><b>${fmtQ(q,ing(k)?.unita||'')}</b></td></tr>`).join('')}</tbody></table>`;
+  const ps=o.righe.map(x=>({x,p:prod(x.prod)}));
+  return`<section class="foglio"><h1>${esc(o.cliente||'Cliente da indicare')}</h1>
+  <p><b>Ritiro: ${o.data?esc(fmtD(o.data,{weekday:'long',day:'numeric',month:'long',year:'numeric'})):'data da indicare'}${o.ora?`, ore ${esc(o.ora)}`:', orario da concordare'}</b></p>
+  <p>${o.telefono?`Telefono ${esc(o.telefono)}. `:''}${FONTI[o.fonte]}. ${STATI[o.stato]}. Totale ${eur(totale(o))}</p>
+  ${o.allergie?`<div class="alle">ALLERGIE: ${esc(o.allergie)}</div>`:''}${o.note?`<p><b>Note:</b> ${esc(o.note)}</p>`:''}
+  ${ps.some(y=>y.p?.esempio)?'<p><b>Attenzione: alcune dosi sono di esempio, non usarle per produrre.</b></p>':''}
+  ${ps.map(({x,p})=>`<h2>${x.qta} × ${esc(p?.nome||'prodotto eliminato')}${p?.esempio?' (dosi di esempio)':''}</h2>${p?.ingredienti.length?tab(consumo([x])):'<p>Ricetta senza ingredienti.</p>'}${p?.note?`<p style="white-space:pre-wrap">${esc(p.note)}</p>`:''}`).join('')}
+  ${ps.length>1?`<h2>Totale ingredienti</h2>${tab(consumo(o.righe))}`:''}
+  ${o.lotti?.length?`<p><b>Lotti usati:</b> ${lottiUsati(o)}</p>`:''}</section>`;
+}
+const lottiUsati=o=>o.lotti.map(u=>`${esc(ing(u.ing)?.nome||'articolo eliminato')} ${esc(u.codice)||'senza codice'} (${fmtQ(u.qta,ing(u.ing)?.unita||'')})`).join(', ');
+const stampa=l=>{$('#stampa').innerHTML=l.map(foglio).join('');window.print()};
 const UI={
 calendario(){
   const[y,m]=st.mese.split('-').map(Number),p=new Date(y,m-1,1),start=piu(iso(p),-((p.getDay()+6)%7)),nG=new Date(y,m,0).getDate(),celle=Math.ceil(((p.getDay()+6)%7+nG)/7)*7;
@@ -369,13 +423,13 @@ calendario(){
   }
   const delG=vivi.filter(o=>o.data===st.giorno);
   const pross=vivi.filter(o=>o.stato==='confermato'&&o.data<=piu(oggi(),7)&&o.data!==st.giorno);
-  const scad=db.ingredienti.filter(i=>i.scadenza&&i.scorta>0&&i.scadenza<=piu(oggi(),10)).sort((a,b)=>a.scadenza.localeCompare(b.scadenza));
+  const scad=db.lotti.filter(l=>l.qta>1e-6&&l.scadenza&&l.scadenza<=piu(oggi(),10)).sort(perScadenza);
   const t=p.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
   return`<div class="head"><h1>${t[0].toUpperCase()+t.slice(1)}</h1><div class="row"><button class="btn" data-act="mese" data-n="-1">Precedente</button><button class="btn" data-act="mese" data-n="0">Oggi</button><button class="btn" data-act="mese" data-n="1">Successivo</button><button class="btn p" data-act="nuovo">Nuovo ordine</button></div></div>
   <div class="cols"><div class="cal">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<div class="g">${x}</div>`).join('')}${g}</div>
-  <aside><section><h2>${esc(quando(st.giorno))}</h2><div class="gap" style="margin-top:10px">${delG.map(o=>scheda(o)).join('')||`<p class="muted">${dt(st.giorno).getDay()===1?'Lunedì, laboratorio chiuso.':'Nessun ordine in questo giorno.'}</p>`}</div></section>
+  <aside><section><h2>${esc(quando(st.giorno))}</h2><div class="gap" style="margin-top:10px">${delG.map(o=>scheda(o)).join('')||`<p class="muted">${dt(st.giorno).getDay()===1?'Lunedì, laboratorio chiuso.':'Nessun ordine in questo giorno.'}</p>`}</div>${delG.length>1?'<button class="btn" data-act="stampag">Stampa tutti gli ordini del giorno</button>':''}</section>
   <section><h2>Prossime scadenze</h2><p class="muted small">Ordini da preparare entro 7 giorni</p>${pross.map(o=>scheda(o,1)).join('')||'<p>Nient’altro da preparare.</p>'}</section>
-  ${scad.length?`<section><h2>Ingredienti in scadenza</h2>${scad.map(i=>`<p class="ord"><b>${esc(i.nome)}</b>, ${fmtQ(i.scorta,i.unita)}<br><span class="${i.scadenza<oggi()?'warn':'muted'}">${i.scadenza<oggi()?'Scaduto il':'Scade il'} ${fmtD(i.scadenza,{day:'numeric',month:'long'})}</span></p>`).join('')}</section>`:''}</aside></div>`;
+  ${scad.length?`<section><h2>Lotti in scadenza</h2>${scad.map(i=>`<p class="ord"><b>${esc(ing(i.ing)?.nome)}</b>, ${fmtQ(i.qta,ing(i.ing)?.unita)}${i.codice?`, lotto ${esc(i.codice)}`:''}<br><span class="${i.scadenza<oggi()?'warn':'muted'}">${i.scadenza<oggi()?'Scaduto il':'Scade il'} ${fmtD(i.scadenza,{day:'numeric',month:'long'})}</span></p>`).join('')}</section>`:''}</aside></div>`;
 },
 ordini(){
   const f={aperti:o=>['confermato','pronto'].includes(o.stato),tutti:o=>o.stato!=='bozza',chiusi:o=>['ritirato','annullato'].includes(o.stato)}[st.filtro];
@@ -385,17 +439,32 @@ ordini(){
   <section class="wa"><h2>Leggi un messaggio WhatsApp</h2><p class="small" style="margin:6px 0 10px">Incolla il messaggio: ne ricavo una bozza da controllare prima che entri in calendario. Funziona meglio con i messaggi del <a href="ordina.html" target="_blank" rel="noopener">modulo per i clienti</a>.</p><label for="wa" class="small">Messaggio</label><textarea id="wa" rows="3" placeholder="Ciao, sono Laura! Vorrei 2 crostate all’albicocca per sabato alle 10">${esc(st.wa)}</textarea><div class="row" style="margin-top:10px"><button class="btn p" data-act="leggi">Crea bozza</button></div></section>
   ${b.length?`<h2>Da confermare</h2>${b.map(o=>scheda(o,1)).join('')}<div class="gap"></div>`:''}
   <div class="row filters" style="margin-bottom:12px"><label for="filtro">Mostra</label><select id="filtro"><option value="aperti">Aperti</option><option value="chiusi">Ritirati e annullati</option><option value="tutti">Tutti</option></select><input id="cerca" type="search" aria-label="Cerca ordine" placeholder="Cerca cliente o prodotto" value="${esc(st.cerca)}"></div>
-  <div class="scroll"><table class="st"><thead><tr><th>Ritiro</th><th>Cliente</th><th>Prodotti</th><th>Origine</th><th>Stato</th><th class="num">Totale</th></tr></thead><tbody>${l.map(o=>`<tr><td data-l="Ritiro" class="${o.stato==='confermato'&&o.data<oggi()?'warn':''}">${esc(fmtD(o.data))} ${esc(o.ora)}</td><td data-l="Cliente"><button class="link" data-act="ordine" data-id="${esc(o.id)}">${esc(o.cliente)}</button></td><td data-l="Prodotti">${esc(nomi(o))}${o.allergie?` <span class="warn">${esc(o.allergie)}</span>`:''}</td><td data-l="Origine">${FONTI[o.fonte]}</td><td data-l="Stato"><span class="tag ${esc(o.stato)}">${STATI[o.stato]}</span></td><td data-l="Totale" class="num">${eur(totale(o))}</td></tr>`).join('')}</tbody></table></div>${l.length?'':'<p class="gap muted">Nessun ordine trovato.</p>'}`;
+  <div class="scroll"><table class="st"><thead><tr><th>Ritiro</th><th>Cliente</th><th>Prodotti</th><th>Origine</th><th>Stato</th><th class="num">Totale</th><th>Foglio</th></tr></thead><tbody>${l.map(o=>`<tr><td data-l="Ritiro" class="${o.stato==='confermato'&&o.data<oggi()?'warn':''}">${esc(fmtD(o.data))} ${esc(o.ora)}</td><td data-l="Cliente"><button class="link" data-act="ordine" data-id="${esc(o.id)}">${esc(o.cliente)}</button></td><td data-l="Prodotti">${esc(nomi(o))}${o.allergie?` <span class="warn">${esc(o.allergie)}</span>`:''}</td><td data-l="Origine">${FONTI[o.fonte]}</td><td data-l="Stato"><span class="tag ${esc(o.stato)}">${STATI[o.stato]}</span></td><td data-l="Totale" class="num">${eur(totale(o))}</td><td><button class="btn" data-act="stampa" data-id="${esc(o.id)}">Stampa</button></td></tr>`).join('')}</tbody></table></div>${l.length?'':'<p class="gap muted">Nessun ordine trovato.</p>'}`;
 },
 ricette(){
   return`<div class="head"><h1>Ricettario</h1><div class="row"><button class="btn" data-act="modello">Scarica modello CSV</button><button class="btn" data-act="caricacsv">Carica ricette da CSV</button><button class="btn p" data-act="ricetta">Nuova ricetta</button></div></div>
   <div class="ricette">${db.prodotti.map(p=>`<article class="ric"><h3>${esc(p.nome)}</h3><p class="muted small">Dose per ${nf(p.resa)} pezzi, ${eur(p.prezzo)} al pezzo</p>${p.esempio?'<p class="small warn">Dosi di esempio, da sostituire</p>':''}<ul>${p.ingredienti.map(i=>`<li><span>${esc(ing(i.ing)?.nome)}</span><span class="num">${fmtQ(i.qta,ing(i.ing)?.unita)}</span></li>`).join('')||'<li class="warn">Nessun ingrediente: non entra nei consumi</li>'}</ul>${p.note?`<p class="small" style="white-space:pre-wrap">${esc(p.note)}</p>`:''}<button class="btn" data-act="ricetta" data-id="${esc(p.id)}">Modifica</button></article>`).join('')||'<div><p style="margin-bottom:12px">Nessuna ricetta. Puoi partire dai 7 prodotti del sito, con dosi di esempio da correggere e scorte a zero.</p><button class="btn p" data-act="partenza">Carica i prodotti del sito</button></div>'}</div>`;
 },
 magazzino(){
-  const l=[...db.ingredienti].sort((a,b)=>(a.scorta>=a.minimo)-(b.scorta>=b.minimo)||a.nome.localeCompare(b.nome)),n=l.filter(i=>i.scorta<i.minimo).length;
-  return`<div class="head"><div><h1>Magazzino</h1><p class="${n?'warn':'ok'}">${n?`${n} ${n===1?'ingrediente':'ingredienti'} sotto la scorta minima`:'Tutte le scorte sono sopra il minimo'}</p></div><button class="btn p" data-act="ingrediente">Nuovo ingrediente</button></div>
-  <div class="scroll"><table class="st"><thead><tr><th>Ingrediente</th><th class="num">Scorta</th><th class="num">Minimo</th><th>Scadenza</th><th>Movimenti</th></tr></thead><tbody>${l.map(i=>`<tr><td data-l="Ingrediente"><button class="link" data-act="ingrediente" data-id="${esc(i.id)}">${esc(i.nome)}</button></td><td data-l="Scorta" class="num ${i.scorta<i.minimo?'warn':''}">${fmtQ(i.scorta,i.unita)}</td><td data-l="Minimo" class="num">${fmtQ(i.minimo,i.unita)}</td><td data-l="Scadenza" class="${i.scadenza&&i.scadenza<oggi()?'warn':''}">${i.scadenza?fmtD(i.scadenza,{day:'numeric',month:'short',year:'numeric'}):'Non indicata'}</td><td data-l="Movimenti"><button class="btn" data-act="movimento" data-id="${esc(i.id)}">Carico / scarico</button></td></tr>`).join('')}</tbody></table></div>
-  <p class="muted small gap">Le scorte scendono da sole quando un ordine viene segnato come pronto.</p>`;
+  const imp=impegni(),c=norm(st.magC),lim=piu(oggi(),st.entro);
+  const art=db.ingredienti.map(i=>({i,imp:imp[i.id]||0,disp:usabile(i)-(imp[i.id]||0),l:lottiDi(i.id),sl:senzaLotto(i)}));
+  const sotto=x=>x.disp<x.i.minimo-1e-6,vivi=db.lotti.filter(l=>l.qta>1e-6&&ing(l.ing)).sort(perScadenza);
+  const sc=vivi.filter(scaduto),inS=vivi.filter(l=>l.scadenza&&!scaduto(l)&&l.scadenza<=lim);
+  const F=[['tutti','Tutti gli articoli',art.length],['sotto','Sotto scorta',art.filter(sotto).length],['scadenza','In scadenza',inS.length],['scaduti','Scaduti',sc.length]];
+  const vuoto='<p class="gap muted">Nessun risultato.</p>';let h;
+  if(st.mag==='scadenza'||st.mag==='scaduti'){
+    const l=(st.mag==='scaduti'?sc:inS).filter(l=>!c||norm(ing(l.ing).nome+' '+l.codice).includes(c));
+    h=l.length?`<div class="scroll"><table class="st"><thead><tr><th>Scadenza</th><th>Articolo</th><th>Lotto</th><th class="num">Quantità</th><th>Azioni</th></tr></thead><tbody>${l.map(l=>`<tr><td data-l="Scadenza">${dataLotto(l)}</td><td data-l="Articolo"><b>${esc(ing(l.ing).nome)}</b></td><td data-l="Lotto">${esc(l.codice)||'Senza codice'}</td><td data-l="Quantità" class="num">${fmtQ(l.qta,ing(l.ing).unita)}</td><td>${azioniLotto(l)}</td></tr>`).join('')}</tbody></table></div>`:st.mag==='scaduti'&&!c?'<p class="ok gap">Nessun lotto scaduto.</p>':vuoto;
+  }else{
+    const l=art.filter(x=>(st.mag!=='sotto'||sotto(x))&&(!c||norm([x.i.nome,...x.l.map(l=>l.codice)].join(' ')).includes(c))).sort((a,b)=>a.i.nome.localeCompare(b.i.nome));
+    h=l.length?`<div class="scroll"><table class="st"><thead><tr><th>Articolo</th><th class="num">Giacenza</th><th class="num">Impegnato</th><th class="num">Disponibile</th><th class="num">Minimo</th><th>Prossima scadenza</th><th>Azioni</th></tr></thead><tbody>${l.map(x=>{const{i}=x,ap=st.aperti.has(i.id),q=n=>fmtQ(n,i.unita),es=db.lotti.filter(l=>l.ing===i.id&&l.qta<=1e-6).sort(perScadenza).slice(-5);
+      return`<tr><td data-l="Articolo"><button class="link" data-act="ingrediente" data-id="${esc(i.id)}">${esc(i.nome)}</button></td><td data-l="Giacenza" class="num">${q(i.scorta)}</td><td data-l="Impegnato" class="num">${q(x.imp)}</td><td data-l="Disponibile" class="num ${sotto(x)?'warn':'ok'}">${q(x.disp)}</td><td data-l="Minimo" class="num">${q(i.minimo)}</td><td data-l="Prossima scadenza">${x.l.some(l=>l.scadenza)?dataLotto(x.l[0]):'<span class="muted">Non indicata</span>'}</td><td><div class="row"><button class="btn" data-act="lotti" data-id="${esc(i.id)}" aria-expanded="${ap}">Lotti (${x.l.length})</button><button class="btn" data-act="carico" data-id="${esc(i.id)}">Carico</button><button class="btn" data-act="scarico" data-id="${esc(i.id)}">Scarico</button></div></td></tr>
+      ${ap?`<tr class="det"><td colspan="7"><div class="lotti">${x.l.map(l=>`<div class="lotto"><b>${esc(l.codice)||'Senza codice'}</b><span>${q(l.qta)}</span><span>${dataLotto(l)}</span>${azioniLotto(l)}</div>`).join('')}${x.sl?`<div class="lotto"><b>Senza lotto</b><span class="${x.sl<0?'warn':''}">${q(x.sl)}</span><span class="small">${x.sl<0?'Usato più di quanto caricato: controlla la giacenza':'Quantità senza scadenza'}</span></div>`:''}${!x.l.length&&!x.sl?'<p class="muted">Nessun lotto in giacenza.</p>':''}${es.length?`<p class="muted small">Lotti esauriti: ${es.map(l=>esc(l.codice)||'senza codice').join(', ')}</p>`:''}</div></td></tr>`:''}`}).join('')}</tbody></table></div>`:vuoto;
+  }
+  return`<div class="head"><h1>Magazzino</h1><button class="btn p" data-act="ingrediente">Nuovo articolo</button></div>
+  <div class="row" style="margin-bottom:12px">${F.map(([k,t,n])=>`<button class="btn ${st.mag===k?'p':''}" data-act="magf" data-f="${k}" aria-pressed="${st.mag===k}">${t} (${n})</button>`).join('')}</div>
+  <div class="row filters" style="margin-bottom:16px"><input id="cercaM" type="search" aria-label="Cerca articolo o lotto" placeholder="Cerca articolo o lotto" value="${esc(st.magC)}">${st.mag==='scadenza'?`<label for="entro">Entro</label><select id="entro">${[7,15,30,60].map(n=>`<option value="${n}" ${n===st.entro?'selected':''}>${n} giorni</option>`).join('')}</select>`:''}</div>${h}
+  <p class="muted small gap">Disponibile = giacenza, meno i lotti scaduti, meno quanto serve agli ordini confermati. Quando un ordine è pronto si usa prima il lotto che scade prima.</p>`;
 },
 consumi(){
   const ok=st.da&&st.a&&st.da<=st.a,f=ok?fabbisogno(st.da,st.a,st.bozze):{righe:[],pezzi:{}},m=f.righe.filter(r=>r.resta<-1e-6);
@@ -404,8 +473,8 @@ consumi(){
   <div class="row filters" style="margin-bottom:20px"><label>Dal <input type="date" id="da" value="${st.da}"></label><label>Al <input type="date" id="a" value="${st.a}"></label><label class="in" style="align-self:end"><input type="checkbox" id="bozze" ${st.bozze?'checked':''}>Includi ordini da confermare</label></div>
   ${vuote.length?`<p class="warn">Senza ricetta, non conteggiati: ${esc(vuote.map(p=>p.nome).join(', '))}</p>`:''}
   ${f.righe.length?`<h2>Da produrre</h2><p style="margin:8px 0 24px">${Object.entries(f.pezzi).map(([k,q])=>`${q} × ${esc(prod(k)?.nome||'prodotto eliminato')}`).join('<br>')}</p>
-  <div class="scroll"><table class="st"><thead><tr><th>Ingrediente</th><th>Consumo per giorno</th><th class="num">Serve</th><th class="num">Già impegnato</th><th class="num">In magazzino</th><th class="num">Resta</th></tr></thead><tbody>${f.righe.map(r=>`<tr><td data-l="Ingrediente"><b>${esc(r.i.nome)}</b></td><td data-l="Per giorno" class="small">${Object.entries(r.giorni).map(([d,q])=>`<span style="white-space:nowrap">${fmtD(d,{weekday:'short',day:'numeric'})}: ${fmtQ(q,r.i.unita)}</span>`).join(', ')}</td><td data-l="Serve" class="num">${fmtQ(r.serve,r.i.unita)}</td><td data-l="Già impegnato" class="num">${fmtQ(r.prima,r.i.unita)}</td><td data-l="In magazzino" class="num">${fmtQ(r.i.scorta,r.i.unita)}</td><td data-l="Resta" class="num ${r.resta<-1e-6?'warn':'ok'}">${r.resta<-1e-6?`mancano ${fmtQ(-r.resta,r.i.unita)}<br><span class="small">dal ${fmtD(r.manca)}</span>`:fmtQ(r.resta,r.i.unita)}</td></tr>`).join('')}</tbody></table></div>
-  <p class="muted small gap">Contano gli ordini confermati e non ancora pronti. «Già impegnato» è ciò che serve agli ordini aperti con ritiro precedente al periodo. Consumo proporzionale ai pezzi, senza arrotondare all’impasto intero.</p>`:''}`;
+  <div class="scroll"><table class="st"><thead><tr><th>Ingrediente</th><th>Consumo per giorno</th><th class="num">Serve</th><th class="num">Già impegnato</th><th class="num">Utilizzabile</th><th class="num">Resta</th></tr></thead><tbody>${f.righe.map(r=>`<tr><td data-l="Ingrediente"><b>${esc(r.i.nome)}</b></td><td data-l="Per giorno" class="small">${Object.entries(r.giorni).map(([d,q])=>`<span style="white-space:nowrap">${fmtD(d,{weekday:'short',day:'numeric'})}: ${fmtQ(q,r.i.unita)}</span>`).join(', ')}</td><td data-l="Serve" class="num">${fmtQ(r.serve,r.i.unita)}</td><td data-l="Già impegnato" class="num">${fmtQ(r.prima,r.i.unita)}</td><td data-l="Utilizzabile" class="num">${fmtQ(r.uso,r.i.unita)}</td><td data-l="Resta" class="num ${r.resta<-1e-6?'warn':'ok'}">${r.resta<-1e-6?`mancano ${fmtQ(-r.resta,r.i.unita)}<br><span class="small">dal ${fmtD(r.manca)}</span>`:fmtQ(r.resta,r.i.unita)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="muted small gap">Contano gli ordini confermati e non ancora pronti. «Già impegnato» è ciò che serve agli ordini aperti con ritiro precedente al periodo. «Utilizzabile» esclude i lotti già scaduti. Consumo proporzionale ai pezzi, senza arrotondare all’impasto intero.</p>`:''}`;
 }};
 function login(msg=''){
   $('#nav').innerHTML='';$('#btnDati').hidden=true;$('#demo').hidden=true;if($('#dlg').open)chiudi();
@@ -444,7 +513,7 @@ function finOrdine(o,dubbi=[]){
   cur=o;
   apri(`<form id="fo"><h2 id="dlgt">${o.id?'Ordine':'Nuovo ordine'}</h2>${o.originale?`<blockquote>${esc(o.originale)}</blockquote>`:''}${dubbi.length?`<div class="warn">${dubbi.map(d=>`<p>${esc(d)}</p>`).join('')}</div>`:''}
   <div class="two"><label>Cliente<input id="oc" required value="${esc(o.cliente)}"></label><label>Telefono<input id="ot" type="tel" value="${esc(o.telefono)}"></label><label>Data di ritiro<input id="od" type="date" value="${esc(o.data)}"></label><label>Ora<input id="oo" type="time" value="${esc(o.ora)}"></label></div><p class="warn" id="av">${esc(avvisoOrario(o.data,o.ora))}</p>
-  <div><b>Prodotti</b><div id="righe">${(o.righe.length?o.righe:[null]).map(rigaO).join('')}</div><button type="button" class="btn" style="margin-top:8px" data-act="addo">Aggiungi prodotto</button></div>
+  ${o.lotti?.length?`<p class="small"><b>Lotti usati:</b> ${lottiUsati(o)}</p>`:''}<div><b>Prodotti</b><div id="righe">${(o.righe.length?o.righe:[null]).map(rigaO).join('')}</div><button type="button" class="btn" style="margin-top:8px" data-act="addo">Aggiungi prodotto</button></div>
   <label>Allergie e intolleranze<input id="oa" value="${esc(o.allergie)}"></label><label>Note<textarea id="on" rows="2">${esc(o.note)}</textarea></label>
   <div class="two"><label>Origine<select id="of">${Object.entries(FONTI).map(([k,v])=>`<option value="${k}" ${k===o.fonte?'selected':''}>${v}</option>`).join('')}</select></label><label>Stato<select id="os">${Object.entries(STATI).map(([k,v])=>`<option value="${k}" ${k===o.stato?'selected':''}>${v}</option>`).join('')}</select></label></div>${piede(o.id&&'delo')}</form>`);
 }
@@ -455,7 +524,11 @@ function finRicetta(p){
 }
 function finIngrediente(i){
   cur=i;
-  apri(`<form id="fi"><h2 id="dlgt">${i.id?'Modifica ingrediente':'Nuovo ingrediente'}</h2><label>Nome<input id="in" required value="${esc(i.nome)}"></label><div class="two"><label>Unità<select id="iu" ${i.id?'disabled':''}>${[['g','grammi'],['ml','millilitri'],['pz','pezzi']].map(([k,v])=>`<option value="${k}" ${k===i.unita?'selected':''}>${v}</option>`).join('')}</select></label><label>Scadenza più vicina<input id="is" type="date" value="${esc(i.scadenza)}"></label><label>Scorta attuale<input id="iq" type="number" step="any" required value="${esc(Math.round(i.scorta*100)/100)}"></label><label>Scorta minima<input id="im" type="number" min="0" step="any" required value="${esc(i.minimo)}"></label></div>${piede(i.id&&'deli')}</form>`);
+  apri(`<form id="fi"><h2 id="dlgt">${i.id?'Modifica articolo':'Nuovo articolo'}</h2><label>Nome<input id="in" required value="${esc(i.nome)}"></label><div class="two"><label>Unità<select id="iu" ${i.id?'disabled':''}>${[['g','grammi'],['ml','millilitri'],['pz','pezzi']].map(([k,v])=>`<option value="${k}" ${k===i.unita?'selected':''}>${v}</option>`).join('')}</select></label><label>Quantità senza lotto<input id="iq" type="number" step="any" required value="${esc(Math.round((i.id?senzaLotto(i):0)*100)/100)}"></label><label>Scorta minima<input id="im" type="number" min="0" step="any" required value="${esc(i.minimo)}"></label></div><p class="muted small">Per registrare lotto e scadenza usa «Carico» dal magazzino.</p>${piede(i.id&&'deli')}</form>`);
+}
+function finLotto(l){
+  cur=l;const i=ing(l.ing);
+  apri(`<form id="fl"><h2 id="dlgt">${l.id?'Lotto':'Carico'}: ${esc(i.nome)}</h2><div class="two"><label>Quantità (${i.unita})<input id="lq" type="number" min="0" step="any" required value="${l.id?esc(Math.round(l.qta*100)/100):''}"></label><label>Codice lotto<input id="lc" value="${esc(l.codice)}"></label><label>Scadenza<input id="ls" type="date" value="${esc(l.scadenza)}"></label><label>Data di carico<input id="ld" type="date" required value="${esc(l.caricato)}"></label></div>${piede(l.id&&'dell',l.id?'Salva':'Carica')}</form>`);
 }
 const nuovoO=d=>({cliente:'',telefono:'',fonte:'manuale',data:d>=oggi()?d:oggi(),ora:'',righe:[],allergie:'',note:'',originale:'',stato:'confermato',scarico:null});
 const scarica=(nome,txt,tipo)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
@@ -478,21 +551,29 @@ const AZ={
     const stato=PROSSIMO[o.stato][0];fai(()=>S.salva('ordini',{...copia(o),stato}),`${o.cliente}: ${STATI[stato].toLowerCase()}`)},
   leggi(){if(!st.wa.trim())return toast('Incolla prima un messaggio.');const r=leggi(st.wa);finOrdine(r.ordine,r.dubbi)},
   chiudi,
+  stampa(e){stampa([ord(e.id)])},
+  stampag(){stampa(db.ordini.filter(o=>o.data===st.giorno&&!['bozza','annullato'].includes(o.stato)).sort(perData))},
   togli(e,b){b.closest('.line').remove()},
   addo(){$('#righe').insertAdjacentHTML('beforeend',rigaO())},addi(){$('#righe').insertAdjacentHTML('beforeend',rigaI())},
   delo(){if(confirm('Eliminare questo ordine?'+(fatto(cur.stato)?' Gli ingredienti usati tornano a magazzino.':'')))fai(()=>S.elimina('ordini',cur),'Ordine eliminato')},
   ricetta(e){finRicetta(e.id?prod(e.id):{nome:'',prezzo:0,resa:1,ingredienti:[],note:''})},
   delr(){if(db.ordini.some(o=>o.righe.some(r=>r.prod===cur.id)))return alert('Non si può eliminare: è presente in alcuni ordini.');if(confirm('Eliminare questa ricetta?'))fai(()=>S.elimina('prodotti',cur),'Ricetta eliminata')},
-  ingrediente(e){finIngrediente(e.id?ing(e.id):{nome:'',unita:'g',scorta:0,minimo:0,scadenza:''})},
-  deli(){const u=db.prodotti.filter(p=>p.ingredienti.some(x=>x.ing===cur.id));if(u.length)return alert('Non si può eliminare: è usato in '+u.map(p=>p.nome).join(', '));if(confirm('Eliminare questo ingrediente?'))fai(()=>S.elimina('ingredienti',cur),'Ingrediente eliminato')},
-  movimento(e){cur=ing(e.id);apri(`<form id="fm"><h2 id="dlgt">${esc(cur.nome)}</h2><p>In magazzino: ${fmtQ(cur.scorta,cur.unita)}</p><div class="two"><label>Tipo<select id="mt"><option value="1">Carico (acquisto)</option><option value="-1">Scarico (uso o scarto)</option></select></label><label>Quantità (${cur.unita})<input id="mq" type="number" min="0" step="any" required></label></div>${piede('','Registra')}</form>`)},
+  ingrediente(e){finIngrediente(e.id?ing(e.id):{nome:'',unita:'g',scorta:0,minimo:0})},
+  deli(){const u=db.prodotti.filter(p=>p.ingredienti.some(x=>x.ing===cur.id));if(u.length)return alert('Non si può eliminare: è usato in '+u.map(p=>p.nome).join(', '));if(confirm('Eliminare questo articolo e tutti i suoi lotti?'))fai(()=>S.elimina('ingredienti',cur),'Ingrediente eliminato')},
+  magf(e){st.mag=e.f;render()},
+  lotti(e){st.aperti.has(e.id)?st.aperti.delete(e.id):st.aperti.add(e.id);render();document.querySelector(`[data-act=lotti][data-id="${CSS.escape(e.id)}"]`)?.focus({preventScroll:true})},
+  carico(e){finLotto({ing:e.id,codice:'',qta:'',scadenza:'',caricato:oggi()})},
+  lotto(e){finLotto(lot(e.id))},
+  dell(){if(confirm('Eliminare questo lotto? Usalo solo se è stato inserito per errore: la giacenza cala della sua quantità.'))fai(()=>S.elimina('lotti',cur),'Lotto eliminato')},
+  scarta(e){const l=lot(e.id),i=ing(l.ing);if(confirm(`Scartare ${fmtQ(l.qta,i.unita)} di ${i.nome}${l.codice?`, lotto ${l.codice}`:''}?`))fai(()=>S.scaricaLotto(l.id,l.qta),'Lotto scartato')},
+  scarico(e){cur=ing(e.id);apri(`<form id="fm"><h2 id="dlgt">Scarico: ${esc(cur.nome)}</h2><p>Giacenza: ${fmtQ(cur.scorta,cur.unita)}</p><div class="two"><label>Quantità (${cur.unita})<input id="mq" type="number" min="0" step="any" required></label><label>Da quale lotto<select id="ml"><option value="">Automatico: scade prima</option>${lottiDi(cur.id).map(l=>`<option value="${esc(l.id)}">${esc(l.codice)||'Senza codice'}, ${fmtQ(l.qta,cur.unita)}${scaduto(l)?' (scaduto)':''}</option>`).join('')}</select></label></div>${piede('','Registra')}</form>`)},
   modello(){scarica('modello-ricette.csv','\uFEFFricetta;resa;ingrediente;quantita;unita\r\nCrostata di prova;4;Farina 00;1;kg\r\nCrostata di prova;4;Uova;4;pz\r\n','text/csv')},
   caricacsv(){scegliFile('.csv,.txt',t=>{const r=importaRicette(t);r.errore?alert(r.errore):fai(()=>S.importa(r.nuovi,r.prodotti),`${r.prodotti.length} ricette caricate, ${r.nuovi.length} ingredienti nuovi a magazzino`)})},
   async spesa(){const t=fabbisogno(st.da,st.a,st.bozze).righe.filter(r=>r.resta<-1e-6).map(r=>`${r.i.nome}: ${fmtQ(-r.resta,r.i.unita)}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Lista copiata')}catch(e){prompt('Copia la lista:',t)}},
   dati(){apri(`<h2 id="dlgt">Dati e backup</h2><p style="margin:10px 0 16px">${S===online?'I dati sono online e condivisi con chi ha l’accesso.':'Sei in modalità di prova: i dati sono solo in questo browser.'} Il backup contiene i dati dei clienti: conservalo con cura.</p><div style="display:grid;gap:8px"><button class="btn p" data-act="backup">Scarica backup</button>${S===locale?'<button class="btn" data-act="esempi">Rimetti i dati di prova</button>':''}<button class="btn" data-act="esci">${S===online?'Esci':'Torna all’accesso'}</button><button class="btn" data-act="chiudi">Chiudi</button></div>`)},
   prova(){S=locale;S.carica();render()},
-  async esci(){if(S===online)await sb.auth.signOut({scope:'local'});S=null;db={ingredienti:[],prodotti:[],ordini:[]};login()},
-  partenza(){const e=esempi();fai(()=>S.importa(e.ingredienti.filter(i=>!ing(i.id)&&!db.ingredienti.some(x=>norm(x.nome)===norm(i.nome))).map(i=>({...i,scorta:0,scadenza:''})),e.prodotti),'Prodotti caricati: ora correggi le dosi')},
+  async esci(){if(S===online)await sb.auth.signOut({scope:'local'});S=null;db={ingredienti:[],prodotti:[],ordini:[],lotti:[]};login()},
+  partenza(){const e=esempi();fai(()=>S.importa(e.ingredienti.filter(i=>!ing(i.id)&&!db.ingredienti.some(x=>norm(x.nome)===norm(i.nome))).map(i=>({...i,scorta:0})),e.prodotti),'Prodotti caricati: ora correggi le dosi')},
   backup(){scarica(`backup-pasticceria-${oggi()}.json`,JSON.stringify(db,null,1),'application/json')},
   esempi(){if(confirm('Sostituire tutti i dati attuali con quelli di prova?')){db=esempi();save();fine('Dati di prova ripristinati')}}
 };
@@ -501,9 +582,10 @@ document.addEventListener('input',e=>{
   const t=e.target;
   if(t.id==='wa')st.wa=t.value;
   if(t.id==='cerca'){st.cerca=t.value;const p=t.selectionStart;render();$('#cerca').focus();$('#cerca').setSelectionRange(p,p)}
+  if(t.id==='cercaM'){st.magC=t.value;const p=t.selectionStart;render();$('#cercaM').focus();$('#cercaM').setSelectionRange(p,p)}
   if(t.id==='od'||t.id==='oo')$('#av').textContent=avvisoOrario($('#od').value,$('#oo').value);
 });
-document.addEventListener('change',e=>{const t=e.target;if(t.id==='filtro')st.filtro=t.value;else if(t.id==='da')st.da=t.value;else if(t.id==='a')st.a=t.value;else if(t.id==='bozze')st.bozze=t.checked;else return;render()});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='filtro')st.filtro=t.value;else if(t.id==='da')st.da=t.value;else if(t.id==='a')st.a=t.value;else if(t.id==='entro')st.entro=+t.value;else if(t.id==='bozze')st.bozze=t.checked;else return;render()});
 document.addEventListener('submit',e=>{
   e.preventDefault();const v=id=>$('#'+id).value.trim(),id=e.target.id;
   if(id==='fo'){
@@ -520,11 +602,18 @@ document.addEventListener('submit',e=>{
     fai(()=>S.salva('prodotti',p),'Ricetta salvata');
   }else if(id==='fi'){
     if(db.ingredienti.some(i=>i!==cur&&norm(i.nome)===norm(v('in'))))return alert('Esiste già un ingrediente con questo nome.');
-    /* la scorta mostrata è arrotondata: se non è stata toccata resta quella esatta */
-    const scorta=cur.id&&+v('iq')===Math.round(cur.scorta*100)/100?cur.scorta:+v('iq');
-    const i={...copia(cur),id:cur.id||uid(),nome:v('in'),unita:v('iu'),scadenza:v('is'),scorta,minimo:+v('im')};
-    fai(()=>S.salva('ingredienti',i),'Ingrediente salvato');
-  }else if(id==='fm'){const q=+v('mt')*+v('mq');fai(()=>S.movimento(cur.id,q),'Movimento registrato')}
+    /* il valore mostrato è arrotondato: se non è stato toccato la giacenza resta quella esatta */
+    const sl=cur.id?senzaLotto(cur):0,nuova=+v('iq')===Math.round(sl*100)/100?sl:+v('iq');
+    const i={...copia(cur),id:cur.id||uid(),nome:v('in'),unita:v('iu'),scorta:cur.scorta-sl+nuova,minimo:+v('im')};
+    fai(()=>S.salva('ingredienti',i),'Articolo salvato');
+  }else if(id==='fm'){
+    const q=+v('mq'),l=$('#ml').value;if(!(q>0))return alert('Indica la quantità.');
+    fai(()=>l?S.scaricaLotto(l,q):S.preleva(cur.id,q),'Scarico registrato');
+  }else if(id==='fl'){
+    const q=+v('lq');if(!cur.id&&!(q>0))return alert('Indica la quantità.');
+    const qta=cur.id&&q===Math.round(cur.qta*100)/100?cur.qta:q;
+    fai(()=>S.salva('lotti',{...copia(cur),id:cur.id||uid(),codice:v('lc'),scadenza:v('ls'),caricato:v('ld'),qta}),cur.id?'Lotto salvato':'Carico registrato');
+  }
   else if(id==='flog'){
     if(!sb)return $('#lerr').textContent='Connessione assente: ricarica la pagina quando torna la rete.';
     const b=e.target.querySelector('.p');b.disabled=true;$('#lerr').textContent='';

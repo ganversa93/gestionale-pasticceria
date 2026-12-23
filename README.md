@@ -13,8 +13,9 @@ In `ordina.html`, `NUMERO` è vuoto apposta: WhatsApp chiede a chi inviare, cos�
 
 - **Calendario**: ordini per giorno, da preparare entro 7 giorni, ingredienti in scadenza.
 - **Ordini**: inserimento a mano, oppure bozza ricavata da un messaggio WhatsApp incollato. Le bozze non entrano in calendario finché non vengono confermate.
+- **Stampa**: foglio per ordine, o per tutti gli ordini del giorno, con allergie e dosi ricalcolate sui pezzi ordinati.
 - **Ricettario**: dosi per prodotto, a mano o da CSV (`ricetta;resa;ingrediente;quantita;unita`, unità g, kg, ml, l, pz).
-- **Magazzino**: scorte, minimi, scadenze, carichi e scarichi. Quando un ordine è "pronto" le scorte scendono; se si torna indietro risalgono.
+- **Magazzino**: giacenza, impegnato e disponibile per articolo; lotti con scadenza; filtri sotto scorta, in scadenza, scaduti. Un ordine "pronto" consuma prima il lotto che scade prima, salta gli scaduti e registra i lotti usati; se torna indietro le quantità rientrano negli stessi lotti.
 - **Consumi**: ordini confermati × ricette in un periodo, confrontati con le scorte, con lista della spesa.
 
 ## Database
