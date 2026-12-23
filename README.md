@@ -17,15 +17,25 @@ In `ordina.html`, `NUMERO` è vuoto apposta: WhatsApp chiede a chi inviare, cos�
 - **Magazzino**: scorte, minimi, scadenze, carichi e scarichi. Quando un ordine è "pronto" le scorte scendono; se si torna indietro risalgono.
 - **Consumi**: ordini confermati × ricette in un periodo, confrontati con le scorte, con lista della spesa.
 
+## Database
+
+I dati stanno in un progetto Supabase dedicato, in `index.html` ci sono solo URL e chiave pubblica.
+
+1. Authentication > Users: creare gli utenti (con "Auto Confirm User"). Disattivare le registrazioni libere.
+2. SQL Editor: incollare ed eseguire `supabase/schema.sql`. Autorizza gli utenti già creati.
+3. Aprire il gestionale, accedere, e dal Ricettario caricare i prodotti del sito.
+
+Legge e scrive solo chi è nella tabella `staff`. Le scorte le aggiorna un trigger quando cambia lo stato di un ordine. "Prova con dati di esempio" non tocca il database.
+
 ## Limiti attuali
 
-- I dati stanno nel `localStorage` del browser: niente accesso da più dispositivi e nessun login. Usare "Dati e backup".
-- Prodotti, prezzi e orari vengono dal sito (dicembre 2026). **Dosi, scorte e ordini iniziali sono inventati.**
+- Prodotti, prezzi e orari vengono dal sito (dicembre 2026). **Dosi, scorte e ordini di prova sono inventati.**
 - Shop e WhatsApp non sono collegati. La lettura dei messaggi usa regole semplici, non l'AI.
+- Serve la connessione: offline non si salva.
 
 ## Prossimi passi
 
-1. **Supabase**, in un progetto separato, con login e RLS. L'accesso ai dati passa da `load()`/`save()`.
+1. **Pubblicazione** su un indirizzo web, per usarlo dal telefono.
 2. **Shop**: il sito usa WooCommerce, con il plugin "Simple Entry Booking" per la data di ritiro. Servono un webhook ordini e la verifica del campo in cui il plugin salva la data.
 3. **WhatsApp**: API ufficiale di Meta verso una Edge Function, con un bot che propone il modulo (WhatsApp Flows o link a `ordina.html`). AI solo per i messaggi scritti a mano, sempre con conferma manuale.
 

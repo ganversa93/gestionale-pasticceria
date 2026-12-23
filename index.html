@@ -87,12 +87,13 @@ blockquote{margin:0;padding:12px;background:var(--rosa2);border-radius:10px;whit
 </style>
 </head>
 <body>
-<div class="top"><div class="brand"><span>Officina del Dolce</span><button class="btn" data-act="dati">Dati e backup</button></div>
+<div class="top"><div class="brand"><span>Officina del Dolce</span><button class="btn" data-act="dati" id="btnDati" hidden>Dati e backup</button></div>
 <nav id="nav" aria-label="Sezioni"></nav></div>
 <div class="demo" id="demo"></div>
 <main id="main"></main>
 <dialog id="dlg" aria-labelledby="dlgt"></dialog>
 <div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" integrity="sha384-A97u3Qnt9GZHURO9YJZRe7VQgGUeFzcv6I1oIGnUTxQrCxnpQMwR0/G8F2zt9abZ" crossorigin="anonymous"></script>
 <script>
 {
 'use strict';
@@ -114,7 +115,10 @@ const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').re
 let tt;const toast=m=>{$('#toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',4500)};
 
 /* ---------- dati ----------
-   Tutto l'accesso ai dati passa da load()/save(): è l'unico punto da sostituire con Supabase. */
+   `db` è la copia in memoria. Tutte le scritture passano da S: `locale` (prova, localStorage) o `online` (Supabase).
+   La chiave pubblica può stare qui: l'accesso è protetto dalle regole in supabase/schema.sql. */
+const SB_URL='https://wuklilzqncaocqqeqkxs.supabase.co',SB_KEY='sb_publishable_5CXWB-YPL6xjue27Gyyfwg_hx3bdj15';
+const sb=window.supabase?.createClient(SB_URL,SB_KEY);
 const KEY='pasticceria-v1';
 const STATI={bozza:'Da confermare',confermato:'Confermato',pronto:'Pronto',ritirato:'Ritirato',annullato:'Annullato'};
 const FONTI={shop:'Shop online',whatsapp:'WhatsApp',manuale:'Inserito a mano'};
@@ -151,7 +155,61 @@ function esempi(){
 const valido=d=>d&&['ingredienti','prodotti','ordini'].every(k=>Array.isArray(d[k]));
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(valido(d))return d}catch(e){}return esempi()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Attenzione: il browser non riesce a salvare i dati. Scarica un backup.')}}
-let db=load();
+let db={ingredienti:[],prodotti:[],ordini:[]};
+const copia=x=>structuredClone(x);
+const locale={
+  carica(){db=load()},
+  async salva(tab,x){
+    const v=db[tab].find(y=>y.id===x.id);
+    const tocca=tab==='ordini'&&(!v||JSON.stringify(v.righe)!==JSON.stringify(x.righe)||fatto(v.stato)!==fatto(x.stato));
+    if(v)Object.assign(v,x);else db[tab].push(x);
+    if(tocca)allineaScorte(v||x);
+    save();
+  },
+  async elimina(tab,x){if(tab==='ordini')allineaScorte(Object.assign(x,{stato:'annullato'}));db[tab]=db[tab].filter(y=>y.id!==x.id);save()},
+  async movimento(id,q){ing(id).scorta+=q;save()},
+  async importa(ingr,prodotti){for(const x of ingr)await this.salva('ingredienti',x);for(const x of prodotti)await this.salva('prodotti',x)}
+};
+const CAMPI={ingredienti:['id','nome','unita','scorta','minimo','scadenza'],prodotti:['id','nome','prezzo','resa','note','esempio','ingredienti'],ordini:['id','cliente','telefono','fonte','data','ora','righe','allergie','note','originale','stato']};
+const riga=(tab,x)=>Object.fromEntries(CAMPI[tab].filter(k=>x[k]!==undefined).map(k=>[k,(k==='data'||k==='scadenza')&&!x[k]?null:x[k]]));
+const ok=async q=>{const{data,error}=await q;if(error)throw error;return data};
+const online={
+  async carica(){
+    /* a pagine di 1000: è il massimo che l'API restituisce per volta */
+    const tutto=async tab=>{const r=[];for(let da=0;;da+=1000){const p=await ok(sb.from(tab).select('*').order('id').range(da,da+999));r.push(...p);if(p.length<1000)return r}};
+    const[i,p,o]=await Promise.all(['ingredienti','prodotti','ordini'].map(tutto));
+    db={ingredienti:i.map(x=>({...x,scadenza:x.scadenza||''})),prodotti:p.sort((a,b)=>a.nome.localeCompare(b.nome)),ordini:o.map(x=>({...x,data:x.data||''}))};
+  },
+  async salva(tab,x){
+    const v=db[tab].find(y=>y.id===x.id),r=riga(tab,x);
+    if(!v)await ok(sb.from(tab).insert(r));
+    else{
+      /* solo i campi cambiati, così due dispositivi non si sovrascrivono a vicenda */
+      const p=riga(tab,v),c=Object.fromEntries(Object.entries(r).filter(([k,y])=>JSON.stringify(y)!==JSON.stringify(p[k])));
+      if(Object.keys(c).length&&!(await ok(sb.from(tab).update(c).eq('id',x.id).select('id'))).length)throw new Error('Questo elemento è stato eliminato da un altro dispositivo.');
+    }
+    await this.carica();
+  },
+  async elimina(tab,x){await ok(sb.from(tab).delete().eq('id',x.id));await this.carica()},
+  async movimento(id,q){await ok(sb.rpc('movimento',{ingrediente:id,quantita:q}));await this.carica()},
+  async importa(ingr,prodotti){
+    if(ingr.length)await ok(sb.from('ingredienti').upsert(ingr.map(x=>riga('ingredienti',x))));
+    if(prodotti.length)await ok(sb.from('prodotti').upsert(prodotti.map(x=>riga('prodotti',x))));
+    await this.carica();
+  }
+};
+let S=null;
+function errore(e){
+  console.error(e);
+  const m=String(e?.message||e);
+  if(['PGRST205','PGRST202','42P01'].includes(e?.code))return'Il database non è ancora pronto: esegui supabase/schema.sql nell’SQL Editor di Supabase.';
+  if(e?.code==='23505')return'Esiste già un elemento con questo nome.';
+  if(e?.code==='42501')return'Il tuo utente non è autorizzato.';
+  if(/invalid login/i.test(m))return'Email o password non corretta.';
+  if(/not confirmed/i.test(m))return'Questo utente non è confermato: in Supabase va creato con «Auto Confirm User».';
+  if(/fetch|network/i.test(m))return'Connessione assente: riprova quando torna la rete.';
+  return'Operazione non riuscita: '+m;
+}
 const ing=id=>db.ingredienti.find(x=>x.id===id),prod=id=>db.prodotti.find(x=>x.id===id),ord=id=>db.ordini.find(x=>x.id===id);
 
 /* ---------- logica ---------- */
@@ -271,19 +329,19 @@ function importaRicette(txt){
   });
   for(const r of ric.values())for(const x of r.ing){const e=db.ingredienti.find(i=>norm(i.nome)===norm(x.nome));if(e&&e.unita!==x.unita)err.push(`${x.nome} è in ${e.unita} a magazzino`)}
   if(err.length||!ric.size)return{errore:err.length?'File non importato. Da correggere: '+err.slice(0,5).join(', '):'Il file non contiene ricette.'};
-  let nuovi=0;
+  const nuovi=[],prodotti=[];
   for(const r of ric.values()){
     const somma=new Map();
     for(const x of r.ing){
-      let e=db.ingredienti.find(i=>norm(i.nome)===norm(x.nome));
-      if(!e){e={id:uid(),nome:x.nome,unita:x.unita,scorta:0,minimo:0,scadenza:''};db.ingredienti.push(e);nuovi++}
+      let e=[...db.ingredienti,...nuovi].find(i=>norm(i.nome)===norm(x.nome));
+      if(!e){e={id:uid(),nome:x.nome,unita:x.unita,scorta:0,minimo:0,scadenza:''};nuovi.push(e)}
       somma.set(e.id,(somma.get(e.id)||0)+x.qta);
     }
     const ingredienti=[...somma].map(([ing,qta])=>({ing,qta}));
     const p=db.prodotti.find(p=>norm(p.nome)===norm(r.nome));
-    if(p)Object.assign(p,{resa:r.resa,ingredienti,esempio:false});else db.prodotti.push({id:uid(),nome:r.nome,prezzo:0,resa:r.resa,ingredienti,note:'',esempio:false});
+    prodotti.push(p?{...p,resa:r.resa,ingredienti,esempio:false}:{id:uid(),nome:r.nome,prezzo:0,resa:r.resa,ingredienti,note:'',esempio:false});
   }
-  return{ricette:ric.size,nuovi};
+  return{prodotti,nuovi};
 }
 
 /* ---------- schermate ---------- */
@@ -331,7 +389,7 @@ ordini(){
 },
 ricette(){
   return`<div class="head"><h1>Ricettario</h1><div class="row"><button class="btn" data-act="modello">Scarica modello CSV</button><button class="btn" data-act="caricacsv">Carica ricette da CSV</button><button class="btn p" data-act="ricetta">Nuova ricetta</button></div></div>
-  <div class="ricette">${db.prodotti.map(p=>`<article class="ric"><h3>${esc(p.nome)}</h3><p class="muted small">Dose per ${nf(p.resa)} pezzi, ${eur(p.prezzo)} al pezzo</p>${p.esempio?'<p class="small warn">Dosi di esempio, da sostituire</p>':''}<ul>${p.ingredienti.map(i=>`<li><span>${esc(ing(i.ing)?.nome)}</span><span class="num">${fmtQ(i.qta,ing(i.ing)?.unita)}</span></li>`).join('')||'<li class="warn">Nessun ingrediente: non entra nei consumi</li>'}</ul>${p.note?`<p class="small" style="white-space:pre-wrap">${esc(p.note)}</p>`:''}<button class="btn" data-act="ricetta" data-id="${esc(p.id)}">Modifica</button></article>`).join('')||'<p>Nessuna ricetta. Creane una o carica un file CSV.</p>'}</div>`;
+  <div class="ricette">${db.prodotti.map(p=>`<article class="ric"><h3>${esc(p.nome)}</h3><p class="muted small">Dose per ${nf(p.resa)} pezzi, ${eur(p.prezzo)} al pezzo</p>${p.esempio?'<p class="small warn">Dosi di esempio, da sostituire</p>':''}<ul>${p.ingredienti.map(i=>`<li><span>${esc(ing(i.ing)?.nome)}</span><span class="num">${fmtQ(i.qta,ing(i.ing)?.unita)}</span></li>`).join('')||'<li class="warn">Nessun ingrediente: non entra nei consumi</li>'}</ul>${p.note?`<p class="small" style="white-space:pre-wrap">${esc(p.note)}</p>`:''}<button class="btn" data-act="ricetta" data-id="${esc(p.id)}">Modifica</button></article>`).join('')||'<div><p style="margin-bottom:12px">Nessuna ricetta. Puoi partire dai 7 prodotti del sito, con dosi di esempio da correggere e scorte a zero.</p><button class="btn p" data-act="partenza">Carica i prodotti del sito</button></div>'}</div>`;
 },
 magazzino(){
   const l=[...db.ingredienti].sort((a,b)=>(a.scorta>=a.minimo)-(b.scorta>=b.minimo)||a.nome.localeCompare(b.nome)),n=l.filter(i=>i.scorta<i.minimo).length;
@@ -349,10 +407,22 @@ consumi(){
   <div class="scroll"><table class="st"><thead><tr><th>Ingrediente</th><th>Consumo per giorno</th><th class="num">Serve</th><th class="num">Già impegnato</th><th class="num">In magazzino</th><th class="num">Resta</th></tr></thead><tbody>${f.righe.map(r=>`<tr><td data-l="Ingrediente"><b>${esc(r.i.nome)}</b></td><td data-l="Per giorno" class="small">${Object.entries(r.giorni).map(([d,q])=>`<span style="white-space:nowrap">${fmtD(d,{weekday:'short',day:'numeric'})}: ${fmtQ(q,r.i.unita)}</span>`).join(', ')}</td><td data-l="Serve" class="num">${fmtQ(r.serve,r.i.unita)}</td><td data-l="Già impegnato" class="num">${fmtQ(r.prima,r.i.unita)}</td><td data-l="In magazzino" class="num">${fmtQ(r.i.scorta,r.i.unita)}</td><td data-l="Resta" class="num ${r.resta<-1e-6?'warn':'ok'}">${r.resta<-1e-6?`mancano ${fmtQ(-r.resta,r.i.unita)}<br><span class="small">dal ${fmtD(r.manca)}</span>`:fmtQ(r.resta,r.i.unita)}</td></tr>`).join('')}</tbody></table></div>
   <p class="muted small gap">Contano gli ordini confermati e non ancora pronti. «Già impegnato» è ciò che serve agli ordini aperti con ritiro precedente al periodo. Consumo proporzionale ai pezzi, senza arrotondare all’impasto intero.</p>`:''}`;
 }};
+function login(msg=''){
+  $('#nav').innerHTML='';$('#btnDati').hidden=true;$('#demo').hidden=true;if($('#dlg').open)chiudi();
+  $('#main').innerHTML=`<form id="flog" style="max-width:380px;margin:4vh auto"><h1>Accedi</h1><p class="warn" id="lerr" role="alert">${esc(msg)}</p><label>Email<input id="lem" type="email" autocomplete="username" required></label><label>Password<input id="lpw" type="password" autocomplete="current-password" required></label><button class="btn p">Entra</button><button type="button" class="btn" data-act="prova">Prova con dati di esempio</button></form>`;
+}
+async function entra(){
+  try{
+    if(!await ok(sb.rpc('is_staff'))){await sb.auth.signOut({scope:'local'});return login('Questo utente non è autorizzato a usare il gestionale.')}
+    await online.carica();S=online;render();
+  }catch(e){login(errore(e))}
+}
 function render(){
+  if(!S)return;
+  $('#btnDati').hidden=false;$('#demo').hidden=S===online;
   const b=db.ordini.filter(o=>o.stato==='bozza').length;
   $('#nav').innerHTML=Object.entries(VISTE).map(([k,v])=>`<button data-act="vista" data-v="${k}" ${k===st.vista?'aria-current="page"':''}>${v}${k==='ordini'&&b?`<span class="badge" title="Da confermare">${b}</span>`:''}</button>`).join('');
-  $('#demo').textContent=db.demo?'Dati di prova: ordini, dosi e scorte sono inventati. I dati restano solo in questo browser.':'I dati restano solo in questo browser: scarica spesso un backup.';
+  $('#demo').textContent='Modalità di prova: dati inventati, salvati solo in questo browser.';
   $('#main').innerHTML=UI[st.vista]();
   if($('#filtro'))$('#filtro').value=st.filtro;
 }
@@ -390,7 +460,13 @@ function finIngrediente(i){
 const nuovoO=d=>({cliente:'',telefono:'',fonte:'manuale',data:d>=oggi()?d:oggi(),ora:'',righe:[],allergie:'',note:'',originale:'',stato:'confermato',scarico:null});
 const scarica=(nome,txt,tipo)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
 const scegliFile=(accept,fn)=>{const f=document.createElement('input');f.type='file';f.accept=accept;f.onchange=async()=>{if(f.files[0])fn(await f.files[0].text())};f.click()};
-const fine=m=>{save();if($('#dlg').open)chiudi();render();if(m)toast(m)};
+const fine=m=>{if($('#dlg').open)chiudi();render();if(m)toast(m)};
+/* Esegue una scrittura: se fallisce la finestra resta aperta e non si perde nulla di quanto scritto */
+let occupato=false;
+async function fai(fn,m){
+  if(occupato)return false;occupato=true;
+  try{await fn();fine(m);return true}catch(e){const t=errore(e);$('#dlg').open?alert(t):toast(t);return false}finally{occupato=false}
+}
 
 const AZ={
   vista(e){st.vista=e.v;render();scrollTo(0,0)},
@@ -399,25 +475,26 @@ const AZ={
   nuovo(){finOrdine(nuovoO(st.vista==='calendario'?st.giorno:oggi()))},
   ordine(e){finOrdine(ord(e.id))},
   avanza(e){const o=ord(e.id);if(o.stato==='bozza'){const d=[];if(!o.data)d.push('Indica la data di ritiro.');if(!o.righe.length)d.push('Aggiungi almeno un prodotto.');if(!o.cliente)d.push('Indica il cliente.');if(d.length)return finOrdine(o,d)}
-    o.stato=PROSSIMO[o.stato][0];allineaScorte(o);fine(`${o.cliente}: ${STATI[o.stato].toLowerCase()}`)},
+    const stato=PROSSIMO[o.stato][0];fai(()=>S.salva('ordini',{...copia(o),stato}),`${o.cliente}: ${STATI[stato].toLowerCase()}`)},
   leggi(){if(!st.wa.trim())return toast('Incolla prima un messaggio.');const r=leggi(st.wa);finOrdine(r.ordine,r.dubbi)},
   chiudi,
   togli(e,b){b.closest('.line').remove()},
   addo(){$('#righe').insertAdjacentHTML('beforeend',rigaO())},addi(){$('#righe').insertAdjacentHTML('beforeend',rigaI())},
-  delo(){if(confirm('Eliminare questo ordine?')){cur.stato='annullato';allineaScorte(cur);db.ordini=db.ordini.filter(o=>o!==cur);fine('Ordine eliminato')}},
+  delo(){if(confirm('Eliminare questo ordine?'+(fatto(cur.stato)?' Gli ingredienti usati tornano a magazzino.':'')))fai(()=>S.elimina('ordini',cur),'Ordine eliminato')},
   ricetta(e){finRicetta(e.id?prod(e.id):{nome:'',prezzo:0,resa:1,ingredienti:[],note:''})},
-  delr(){if(db.ordini.some(o=>o.righe.some(r=>r.prod===cur.id)))return alert('Non si può eliminare: è presente in alcuni ordini.');if(confirm('Eliminare questa ricetta?')){db.prodotti=db.prodotti.filter(p=>p!==cur);fine('Ricetta eliminata')}},
+  delr(){if(db.ordini.some(o=>o.righe.some(r=>r.prod===cur.id)))return alert('Non si può eliminare: è presente in alcuni ordini.');if(confirm('Eliminare questa ricetta?'))fai(()=>S.elimina('prodotti',cur),'Ricetta eliminata')},
   ingrediente(e){finIngrediente(e.id?ing(e.id):{nome:'',unita:'g',scorta:0,minimo:0,scadenza:''})},
-  deli(){const u=db.prodotti.filter(p=>p.ingredienti.some(x=>x.ing===cur.id));if(u.length)return alert('Non si può eliminare: è usato in '+u.map(p=>p.nome).join(', '));if(confirm('Eliminare questo ingrediente?')){db.ingredienti=db.ingredienti.filter(i=>i!==cur);fine('Ingrediente eliminato')}},
+  deli(){const u=db.prodotti.filter(p=>p.ingredienti.some(x=>x.ing===cur.id));if(u.length)return alert('Non si può eliminare: è usato in '+u.map(p=>p.nome).join(', '));if(confirm('Eliminare questo ingrediente?'))fai(()=>S.elimina('ingredienti',cur),'Ingrediente eliminato')},
   movimento(e){cur=ing(e.id);apri(`<form id="fm"><h2 id="dlgt">${esc(cur.nome)}</h2><p>In magazzino: ${fmtQ(cur.scorta,cur.unita)}</p><div class="two"><label>Tipo<select id="mt"><option value="1">Carico (acquisto)</option><option value="-1">Scarico (uso o scarto)</option></select></label><label>Quantità (${cur.unita})<input id="mq" type="number" min="0" step="any" required></label></div>${piede('','Registra')}</form>`)},
   modello(){scarica('modello-ricette.csv','\uFEFFricetta;resa;ingrediente;quantita;unita\r\nCrostata di prova;4;Farina 00;1;kg\r\nCrostata di prova;4;Uova;4;pz\r\n','text/csv')},
-  caricacsv(){scegliFile('.csv,.txt',t=>{const r=importaRicette(t);r.errore?alert(r.errore):fine(`${r.ricette} ricette caricate, ${r.nuovi} ingredienti nuovi a magazzino`)})},
+  caricacsv(){scegliFile('.csv,.txt',t=>{const r=importaRicette(t);r.errore?alert(r.errore):fai(()=>S.importa(r.nuovi,r.prodotti),`${r.prodotti.length} ricette caricate, ${r.nuovi.length} ingredienti nuovi a magazzino`)})},
   async spesa(){const t=fabbisogno(st.da,st.a,st.bozze).righe.filter(r=>r.resta<-1e-6).map(r=>`${r.i.nome}: ${fmtQ(-r.resta,r.i.unita)}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Lista copiata')}catch(e){prompt('Copia la lista:',t)}},
-  dati(){apri(`<h2 id="dlgt">Dati e backup</h2><p style="margin:10px 0 16px">I dati sono salvati solo in questo browser. Il backup contiene i dati dei clienti: conservalo con cura.</p><div style="display:grid;gap:8px"><button class="btn p" data-act="backup">Scarica backup</button><button class="btn" data-act="ripristina">Ripristina da backup</button><button class="btn" data-act="svuota">Inizia da zero, tieni i prodotti</button><button class="btn" data-act="esempi">Rimetti i dati di prova</button><button class="btn" data-act="chiudi">Chiudi</button></div>`)},
+  dati(){apri(`<h2 id="dlgt">Dati e backup</h2><p style="margin:10px 0 16px">${S===online?'I dati sono online e condivisi con chi ha l’accesso.':'Sei in modalità di prova: i dati sono solo in questo browser.'} Il backup contiene i dati dei clienti: conservalo con cura.</p><div style="display:grid;gap:8px"><button class="btn p" data-act="backup">Scarica backup</button>${S===locale?'<button class="btn" data-act="esempi">Rimetti i dati di prova</button>':''}<button class="btn" data-act="esci">${S===online?'Esci':'Torna all’accesso'}</button><button class="btn" data-act="chiudi">Chiudi</button></div>`)},
+  prova(){S=locale;S.carica();render()},
+  async esci(){if(S===online)await sb.auth.signOut({scope:'local'});S=null;db={ingredienti:[],prodotti:[],ordini:[]};login()},
+  partenza(){const e=esempi();fai(()=>S.importa(e.ingredienti.filter(i=>!ing(i.id)&&!db.ingredienti.some(x=>norm(x.nome)===norm(i.nome))).map(i=>({...i,scorta:0,scadenza:''})),e.prodotti),'Prodotti caricati: ora correggi le dosi')},
   backup(){scarica(`backup-pasticceria-${oggi()}.json`,JSON.stringify(db,null,1),'application/json')},
-  ripristina(){scegliFile('.json',t=>{let d;try{d=JSON.parse(t)}catch(e){}if(!valido(d))return alert('Questo file non è un backup valido.');if(confirm('Sostituire tutti i dati attuali con quelli del backup?')){db=d;fine('Backup ripristinato')}})},
-  svuota(){if(confirm('Cancellare tutti gli ordini e azzerare le scorte? Le ricette restano.')){db.ordini=[];db.ingredienti.forEach(i=>{i.scorta=0;i.scadenza=''});db.demo=false;fine('Pronto per i dati veri')}},
-  esempi(){if(confirm('Sostituire tutti i dati attuali con quelli di prova?')){db=esempi();fine('Dati di prova ripristinati')}}
+  esempi(){if(confirm('Sostituire tutti i dati attuali con quelli di prova?')){db=esempi();save();fine('Dati di prova ripristinati')}}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)AZ[b.dataset.act](b.dataset,b)});
 document.addEventListener('input',e=>{
@@ -433,27 +510,40 @@ document.addEventListener('submit',e=>{
     const righe=leggiRighe('prod'),stato=v('os');
     if(!righe)return alert('Controlla le quantità dei prodotti.');
     if(stato!=='bozza'&&stato!=='annullato'&&(!righe.length||!v('od')))return alert('Per confermare servono la data di ritiro e almeno un prodotto.');
+    const o={...copia(cur),id:cur.id||uid(),cliente:v('oc'),telefono:v('ot'),data:v('od'),ora:v('oo'),righe,allergie:v('oa'),note:v('on'),fonte:v('of'),stato};
     const nuovo=!cur.id;
-    /* le scorte si ricalcolano solo se cambiano prodotti o stato */
-    const tocca=nuovo||JSON.stringify(righe)!==JSON.stringify(cur.righe)||fatto(stato)!==fatto(cur.stato);
-    Object.assign(cur,{cliente:v('oc'),telefono:v('ot'),data:v('od'),ora:v('oo'),righe,allergie:v('oa'),note:v('on'),fonte:v('of'),stato});
-    if(nuovo){cur.id=uid();db.ordini.push(cur);if(cur.originale)st.wa=''}
-    if(tocca)allineaScorte(cur);
-    if(cur.data){st.giorno=cur.data;st.mese=cur.data.slice(0,7)}
-    fine(stato==='bozza'?'Bozza salvata: è tra gli ordini da confermare':'Ordine salvato');
+    fai(async()=>{await S.salva('ordini',o);if(nuovo&&o.originale)st.wa='';if(o.data){st.giorno=o.data;st.mese=o.data.slice(0,7)}},stato==='bozza'?'Bozza salvata: è tra gli ordini da confermare':'Ordine salvato');
   }else if(id==='fr'){
     const ingredienti=leggiRighe('ing');if(!ingredienti)return alert('Controlla le quantità degli ingredienti.');
     const cambia=JSON.stringify(ingredienti)!==JSON.stringify(cur.ingredienti)||+v('rr')!==cur.resa;
-    Object.assign(cur,{nome:v('rn'),resa:+v('rr'),prezzo:+v('rz'),note:v('rt'),ingredienti,esempio:cur.esempio&&!cambia});
-    if(!cur.id){cur.id=uid();db.prodotti.push(cur)}fine('Ricetta salvata');
+    const p={...copia(cur),id:cur.id||uid(),nome:v('rn'),resa:+v('rr'),prezzo:+v('rz'),note:v('rt'),ingredienti,esempio:!!cur.esempio&&!cambia};
+    fai(()=>S.salva('prodotti',p),'Ricetta salvata');
   }else if(id==='fi'){
     if(db.ingredienti.some(i=>i!==cur&&norm(i.nome)===norm(v('in'))))return alert('Esiste già un ingrediente con questo nome.');
-    Object.assign(cur,{nome:v('in'),unita:v('iu'),scadenza:v('is'),scorta:+v('iq'),minimo:+v('im')});
-    if(!cur.id){cur.id=uid();db.ingredienti.push(cur)}fine('Ingrediente salvato');
-  }else if(id==='fm'){cur.scorta+=+v('mt')*+v('mq');fine('Movimento registrato')}
+    /* la scorta mostrata è arrotondata: se non è stata toccata resta quella esatta */
+    const scorta=cur.id&&+v('iq')===Math.round(cur.scorta*100)/100?cur.scorta:+v('iq');
+    const i={...copia(cur),id:cur.id||uid(),nome:v('in'),unita:v('iu'),scadenza:v('is'),scorta,minimo:+v('im')};
+    fai(()=>S.salva('ingredienti',i),'Ingrediente salvato');
+  }else if(id==='fm'){const q=+v('mt')*+v('mq');fai(()=>S.movimento(cur.id,q),'Movimento registrato')}
+  else if(id==='flog'){
+    if(!sb)return $('#lerr').textContent='Connessione assente: ricarica la pagina quando torna la rete.';
+    const b=e.target.querySelector('.p');b.disabled=true;$('#lerr').textContent='';
+    sb.auth.signInWithPassword({email:v('lem'),password:$('#lpw').value}).then(({error})=>{if(error){$('#lerr').textContent=errore(error);b.disabled=false}else return entra()});
+  }
 });
 window.__app={leggi,fabbisogno,importaRicette,get db(){return db}};
-render();
+/* Tornando sulla pagina, o ogni minuto, prende gli ordini inseriti da altri dispositivi */
+async function aggiorna(){
+  const scrive=()=>$('#dlg').open||occupato||['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
+  if(S!==online||document.hidden||scrive())return;
+  try{await online.carica();if(S===online&&!scrive())render()}catch(e){console.error(e)}
+}
+document.addEventListener('visibilitychange',aggiorna);setInterval(aggiorna,60000);
+(async()=>{
+  if(!sb)return login('Connessione assente: puoi solo provare con i dati di esempio.');
+  const{data}=await sb.auth.getSession();
+  data.session?entra():login();
+})();
 }
 </script>
 </body>
