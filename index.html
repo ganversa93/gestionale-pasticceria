@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gestionale Officina del Dolce</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Arsenal:wght@400;700&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--blu:#0b0449;--blu2:#070f79;--rosa:#f3c8cf;--rosa2:#fbeaed;--carta:#fcf9f5;--riga:#e4dfe6;--grigio:#595769;--rosso:#b3172f;--verde:#1f6b45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--blu);font:16px/1.45 Hind,system-ui,sans-serif}
+h1,h2,h3{font-family:Arsenal,Georgia,serif;line-height:1.1;margin:0}
+h1{font-size:34px}h2{font-size:24px}h3{font-size:19px}
+p{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #6f78e8;outline-offset:2px}
+.top{background:var(--blu);color:#fff;padding:14px max(4vw,16px) 0}
+.brand{display:flex;justify-content:space-between;align-items:center;gap:12px;font:700 23px Arsenal,Georgia,serif}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:10px}
+nav button{flex:none;min-height:46px;border:0;background:none;color:#fff;padding:8px 16px;border-radius:12px 12px 0 0;cursor:pointer}
+nav button[aria-current=page]{background:#fff;color:var(--blu);font-weight:600}
+.badge{background:var(--rosa);color:var(--blu);border-radius:20px;padding:1px 8px;font-size:14px;font-weight:600;margin-left:6px}
+.demo{background:var(--rosa);padding:8px max(4vw,16px);font-size:15px}
+main{padding:26px max(4vw,16px) 70px;max-width:1500px;margin:auto}
+.head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;padding:8px 16px;border:1px solid var(--blu);border-radius:10px;background:#fff;cursor:pointer}
+.btn:hover{background:var(--rosa2)}
+.btn.p{background:var(--blu2);color:#fff;border-color:var(--blu2)}.btn.p:hover{background:var(--blu)}
+.btn.danger{color:var(--rosso);border-color:var(--rosso)}
+.top .btn{background:none;color:#fff;border-color:#ffffff80;font:15px Hind,sans-serif}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:32px;align-items:start}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--riga);border-radius:14px;overflow:hidden}
+.cal .g{padding:8px;text-align:center;font-weight:600;background:var(--rosa);font-size:15px}
+.day{min-height:112px;border:0;border-top:1px solid var(--riga);border-right:1px solid var(--riga);background:#fff;text-align:left;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.day:hover{background:var(--rosa2)}
+.day.out{color:#8d8a9b;background:#faf9fb}.day.chiuso{background:var(--carta)}
+.day.sel{box-shadow:inset 0 0 0 3px var(--blu2)}
+.day .n{font-weight:600;width:28px;height:28px;display:grid;place-items:center;border-radius:50%}
+.day.oggi .n{background:var(--blu2);color:#fff}
+.chip{font-size:13px;line-height:1.3;padding:2px 6px;border-radius:6px;background:var(--rosa);color:var(--blu);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.fatto{background:#dcefe4}
+.cnt{display:none}
+.ord{border-top:1px solid var(--riga);padding:12px 0}
+.ord header{display:flex;justify-content:space-between;gap:10px}
+.tag{font-size:13px;padding:1px 8px;border-radius:12px;background:#ecebf5;white-space:nowrap}
+.tag.bozza{background:#ffe9b8}.tag.pronto,.tag.ritirato{background:#dcefe4}.tag.annullato{background:#eee;color:#555}
+.muted{color:var(--grigio)}.warn{color:var(--rosso);font-weight:600}.ok{color:var(--verde);font-weight:600}
+.small{font-size:15px}
+.ord .row{margin-top:8px}
+.link{border:0;background:none;padding:0;min-height:32px;text-align:left;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+aside section+section,.gap{margin-top:28px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;background:var(--rosa);padding:9px 10px;font-weight:600}
+td{padding:10px;border-bottom:1px solid var(--riga);vertical-align:middle}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.wa{background:var(--rosa2);border-radius:14px;padding:18px;margin-bottom:26px}
+input,select,textarea{width:100%;min-height:44px;border:1px solid #8d8a9b;border-radius:8px;background:#fff;padding:8px 10px}
+input[type=checkbox]{width:20px;min-height:20px}
+label{display:block;font-weight:500}
+label.in{display:flex;gap:8px;align-items:center;min-height:44px}
+.filters>*{width:auto}
+.ricette{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:24px 32px}
+.ric{border-top:3px solid var(--rosa);padding-top:12px}
+.ric ul{padding:0;margin:10px 0;list-style:none}.ric li{display:flex;justify-content:space-between;gap:10px;padding:3px 0}
+dialog{border:0;border-radius:16px;padding:22px;width:min(680px,calc(100vw - 24px));max-height:92vh;overflow:auto;color:var(--blu)}
+dialog::backdrop{background:#0b044999}
+form{display:grid;gap:14px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 110px 44px;gap:8px;margin-top:8px}
+.line .btn{padding:0}
+blockquote{margin:0;padding:12px;background:var(--rosa2);border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.foot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--blu);color:#fff;padding:12px 18px;border-radius:10px;max-width:90vw;z-index:9}
+#toast:empty{display:none}
+@media(max-width:1000px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){
+ .day{min-height:62px;align-items:center;padding:4px}.chip{display:none}.cnt{display:block;font-size:13px;font-weight:600;background:var(--rosa);border-radius:10px;padding:0 8px}
+ h1{font-size:28px}.two{grid-template-columns:minmax(0,1fr)}
+ .st thead{display:none}.st tr{display:block;padding:10px 0;border-bottom:1px solid var(--riga)}
+ .st td{display:flex;justify-content:space-between;gap:14px;border:0;padding:3px 0;text-align:right;white-space:normal}
+ .st td::before{content:attr(data-l);color:var(--grigio);font-weight:400;text-align:left}
+}
+</style>
+</head>
+<body>
+<div class="top"><div class="brand"><span>Officina del Dolce</span><button class="btn" data-act="dati">Dati e backup</button></div>
+<nav id="nav" aria-label="Sezioni"></nav></div>
+<div class="demo" id="demo"></div>
+<main id="main"></main>
+<dialog id="dlg" aria-labelledby="dlgt"></dialog>
+<div id="toast" role="status"></div>
+<script>
+{
+'use strict';
+/* ---------- utilità ---------- */
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const dt=s=>{const[y,m,g]=s.split('-').map(Number);return new Date(y,m-1,g)};
+const oggi=()=>iso(new Date());
+const piu=(s,n)=>{const d=dt(s);d.setDate(d.getDate()+n);return iso(d)};
+const fmtD=(s,o={weekday:'short',day:'numeric',month:'short'})=>s?dt(s).toLocaleDateString('it-IT',o):'';
+const quando=s=>s===oggi()?'Oggi':s===piu(oggi(),1)?'Domani':fmtD(s,{weekday:'long',day:'numeric',month:'long'});
+const eur=n=>Number(n).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+const nf=(n,m=2)=>Number(n).toLocaleString('it-IT',{maximumFractionDigits:m});
+const fmtQ=(q,u)=>u!=='pz'&&Math.abs(q)>=1000?`${nf(q/1000)} ${u==='g'?'kg':'l'}`:`${nf(q,u==='pz'?1:0)} ${u}`;
+const numIt=s=>{s=String(s).trim();return Number(s.includes(',')?s.replace(/\./g,'').replace(',','.'):s)};
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[’`]/g,"'");
+let tt;const toast=m=>{$('#toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('#toast').textContent='',4500)};
+
+/* ---------- dati ----------
+   Tutto l'accesso ai dati passa da load()/save(): è l'unico punto da sostituire con Supabase. */
+const KEY='pasticceria-v1';
+const STATI={bozza:'Da confermare',confermato:'Confermato',pronto:'Pronto',ritirato:'Ritirato',annullato:'Annullato'};
+const FONTI={shop:'Shop online',whatsapp:'WhatsApp',manuale:'Inserito a mano'};
+function esempi(){
+  const I=(id,nome,unita,scorta,minimo,gg)=>({id,nome,unita,scorta,minimo,scadenza:gg?piu(oggi(),gg):''});
+  const P=(id,nome,prezzo,resa,ing,note)=>({id,nome,prezzo,resa,note,esempio:true,ingredienti:Object.entries(ing).map(([ing,qta])=>({ing,qta}))});
+  const ap=n=>{let d=piu(oggi(),n);return dt(d).getDay()===1?piu(d,1):d};
+  const O=(cliente,fonte,n,ora,righe,stato='confermato',x={})=>({id:uid(),cliente,fonte,data:ap(n),ora,righe:righe.map(([prod,qta])=>({prod,qta})),stato,telefono:'',allergie:'',note:'',originale:'',scarico:null,...x});
+  return{demo:true,ingredienti:[
+    I('farina','Farina 00','g',9000,5000,90),I('mais','Farina di mais','g',900,1000,60),I('zucchero','Zucchero','g',6000,3000),
+    I('burro','Burro','g',1600,2000,9),I('uova','Uova','pz',24,30,6),I('mandorle','Mandorle','g',1800,1000,120),
+    I('nocciolata','Nocciolata','g',1200,800,150),I('albicocca','Confettura di albicocca','g',2000,1000,200),I('bosco','Confettura ai frutti di bosco','g',700,1000,200),
+    I('cacao','Cacao amaro','g',500,300,300),I('sale','Sale nero di Cipro','g',80,30),I('gocce','Gocce di cioccolato','g',900,500,180),
+    I('uvetta','Uvetta','g',400,300,100),I('finocchietto','Semi di finocchietto','g',60,30,200),I('olio','Olio extravergine','ml',1500,1000,240)],
+  prodotti:[
+    P('sbri','Sbrisolona classica',12,4,{farina:800,mais:400,zucchero:600,burro:700,mandorle:600,uova:4}),
+    P('sbrica','Sbrisolona al cacao e sale nero di Cipro',12,4,{farina:700,mais:400,zucchero:600,burro:700,mandorle:500,cacao:120,sale:12,uova:4}),
+    P('crono','Crostata alla nocciolata',10,4,{farina:1000,zucchero:400,burro:500,uova:4,nocciolata:1200}),
+    P('croal',"Crostata con confettura all'albicocca",10,4,{farina:1000,zucchero:400,burro:500,uova:4,albicocca:1200}),
+    P('crobo','Crostata con confettura ai frutti di bosco',10,4,{farina:1000,zucchero:400,burro:500,uova:4,bosco:1200}),
+    P('cant','Cantucci 2.0',7,6,{farina:900,zucchero:500,mandorle:400,uvetta:200,olio:150,finocchietto:15,uova:5}),
+    P('cook','Cookies con gocce di cioccolato',6,8,{farina:800,zucchero:450,burro:400,uova:4,gocce:450})],
+  ordini:[
+    O('Anna Berti','shop',0,'10:30',[['crono',1],['cant',2]]),
+    O('Paolo Rigon','manuale',0,'11:30',[['sbri',1]]),
+    O('Marta Zanin','whatsapp',1,'09:00',[['croal',2]],'confermato',{allergie:'Allergia alle arachidi'}),
+    O('Luca Ferro','shop',2,'10:00',[['crobo',2],['cook',3]]),
+    O('Bar Centrale','manuale',3,'07:30',[['cook',10],['sbrica',2]]),
+    O('Elena Costa','shop',5,'11:00',[['crono',3]]),
+    O('Giorgio Pavan','shop',8,'09:30',[['sbri',2],['cant',4]]),
+    O('Silvia Moro','whatsapp',10,'10:00',[['crobo',1],['croal',1]]),
+    O('Chiara Dal Lago','whatsapp',4,'10:00',[['croal',1]],'bozza',{originale:'Ciao Giacomo, sono Chiara Dal Lago! Vorrei una crostata all’albicocca, passo verso le 10. Grazie'})]};
+}
+const valido=d=>d&&['ingredienti','prodotti','ordini'].every(k=>Array.isArray(d[k]));
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(valido(d))return d}catch(e){}return esempi()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){toast('Attenzione: il browser non riesce a salvare i dati. Scarica un backup.')}}
+let db=load();
+const ing=id=>db.ingredienti.find(x=>x.id===id),prod=id=>db.prodotti.find(x=>x.id===id),ord=id=>db.ordini.find(x=>x.id===id);
+
+/* ---------- logica ---------- */
+function consumo(righe){
+  const t={};
+  for(const r of righe){const p=prod(r.prod);if(p)for(const i of p.ingredienti)t[i.ing]=(t[i.ing]||0)+i.qta/p.resa*r.qta}
+  return t;
+}
+const fatto=s=>s==='pronto'||s==='ritirato';
+/* Le scorte scendono quando un ordine diventa "pronto" e tornano su se si torna indietro.
+   scarico conserva le quantità tolte, così una modifica alla ricetta non falsa il ripristino. */
+function allineaScorte(o){
+  if(o.scarico){for(const[k,q]of Object.entries(o.scarico)){const i=ing(k);if(i)i.scorta+=q}o.scarico=null}
+  if(fatto(o.stato)){o.scarico=consumo(o.righe);for(const[k,q]of Object.entries(o.scarico)){const i=ing(k);if(i)i.scorta-=q}}
+}
+/* Fabbisogno nel periodo. Gli ordini aperti precedenti al periodo impegnano già una parte delle scorte. */
+function fabbisogno(da,a,bozze){
+  const aperti=db.ordini.filter(o=>o.data<=a&&(o.stato==='confermato'||bozze&&o.stato==='bozza')).sort((x,y)=>x.data.localeCompare(y.data));
+  const r={},pezzi={};
+  for(const o of aperti){
+    const dentro=o.data>=da;
+    for(const[k,q]of Object.entries(consumo(o.righe))){
+      const v=r[k]??={prima:0,serve:0,giorni:{},manca:''};
+      if(dentro){v.serve+=q;v.giorni[o.data]=(v.giorni[o.data]||0)+q}else v.prima+=q;
+      if(!v.manca&&ing(k)&&v.prima+v.serve>ing(k).scorta+1e-6)v.manca=o.data;
+    }
+    if(dentro)for(const x of o.righe)pezzi[x.prod]=(pezzi[x.prod]||0)+x.qta;
+  }
+  return{pezzi,righe:Object.entries(r).filter(([k,v])=>ing(k)&&v.serve>0).map(([k,v])=>({i:ing(k),...v,resta:ing(k).scorta-v.prima-v.serve})).sort((x,y)=>(x.resta>=-1e-6)-(y.resta>=-1e-6)||x.i.nome.localeCompare(y.i.nome))};
+}
+function avvisoOrario(data,ora){
+  if(!data)return'';
+  const g=dt(data).getDay();
+  if(g===1)return'Di lunedì il laboratorio è chiuso.';
+  if(ora&&(g===0?(ora<'07:30'||ora>'09:45'):(ora<'07:00'||ora>'12:00')))return"Fuori dall'orario di apertura: solo su appuntamento.";
+  return'';
+}
+const MESI=['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+const GIORNI=['domenica','lunedi','martedi','mercoledi','giovedi','venerdi','sabato'];
+const NUM={un:1,uno:1,una:1,due:2,tre:3,quattro:4,cinque:5,sei:6,sette:7,otto:8,nove:9,dieci:10,dodici:12};
+/* Messaggio composto da ordina.html: campi fissi, nessuna interpretazione. Il formato va tenuto uguale nei due file. */
+function leggiModulo(testo){
+  const righeT=testo.split(/\r?\n/).map(x=>x.replace(/[*_]/g,'').trim()),campo=k=>(righeT.find(x=>x.startsWith(k+':'))||'').slice(k.length+1).trim();
+  const dubbi=[],righe=[],r=campo('Ritiro').match(/^(\d{2})\/(\d{2})\/(\d{4})(?:\s+ore\s+(\d{2}:\d{2}))?/);
+  for(const x of righeT){
+    const m=x.match(/^-\s*(\d+)\s*x\s+(.+)$/);if(!m)continue;
+    const p=db.prodotti.find(p=>norm(p.nome)===norm(m[2]));
+    if(p&&+m[1]>0)righe.push({prod:p.id,qta:+m[1]});else dubbi.push(`Prodotto non presente nel ricettario: ${m[1]} × ${m[2]}. Aggiungilo a mano.`);
+  }
+  if(!r)dubbi.push('Data di ritiro non trovata.');
+  if(!righe.length)dubbi.push('Nessun prodotto riconosciuto.');
+  return{ordine:{cliente:campo('Nome'),telefono:campo('Telefono'),fonte:'whatsapp',data:r?`${r[3]}-${r[2]}-${r[1]}`:'',ora:r?.[4]||'',righe,allergie:campo('Allergie'),note:campo('Note'),originale:testo,stato:'bozza',scarico:null},dubbi};
+}
+/* Lettura a regole di un messaggio: produce solo una bozza da far controllare. */
+function leggi(testo,base=oggi()){
+  if(/ORDINE OFFICINA DEL DOLCE/.test(testo))return leggiModulo(testo);
+  let t=' '+norm(testo)+' ',data='',ora='';const dubbi=[];
+  const via=(re,f)=>{const m=t.match(re);if(m&&f(m)!==false){t=t.replace(m[0],' ');return true}return false};
+  const futura=(g,m,y)=>{const b=dt(base);let d=new Date(y||b.getFullYear(),m,g);if(d.getMonth()!==m||d.getDate()!==g)return'';if(!y&&iso(d)<base)d=new Date(b.getFullYear()+1,m,g);return iso(d)};
+  t=t.replace(/per \d+ persone/g,' ').replace(/\b\d+([.,]\d+)?\s*(euro|€|gr?|kg)(?![a-z])/g,' ');
+  via(/\b(?:alle|ore|per le|verso le|dalle)(?: ore)?\s*(\d{1,2})(?:[:.,](\d{2}))?(?!\s*(?:\/|\d))/,m=>{if(+m[1]>23||+(m[2]||0)>59)return false;ora=m[1].padStart(2,'0')+':'+(m[2]||'00')});
+  via(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/,m=>!!(data=futura(+m[1],m[2]-1,m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):0)))
+  ||via(new RegExp(`\\b(\\d{1,2})\\s+(?:di )?(${MESI.join('|')})\\b`),m=>!!(data=futura(+m[1],MESI.indexOf(m[2]),0)))
+  ||via(/\bdopodomani\b/,()=>{data=piu(base,2)})||via(/\bdomani\b/,()=>{data=piu(base,1)})||via(/\boggi\b/,()=>{data=base});
+  const w=t.match(new RegExp(`\\b(${GIORNI.join('|')})\\b(?:\\s+(\\d{1,2})\\b)?`));
+  if(w){
+    /* "sabato 2 crostate": il 2 è una quantità, non il giorno del mese */
+    if(w[2]&&db.prodotti.some(p=>norm(p.nome).split(/[^a-z]+/).some(x=>x.length>3&&t.slice(w.index+w[0].length).trim().startsWith(x.slice(0,5)))))w[2]=undefined;
+    const g=GIORNI.indexOf(w[1]);
+    if(!data){
+      const n=(g-dt(base).getDay()+7)%7||7;data=piu(base,n);
+      if(w[2])for(let k=0;k<62;k++){const x=piu(base,k);if(dt(x).getDate()===+w[2]&&dt(x).getDay()===g){data=x;t=t.replace(w[0],' ');break}}
+    }else if(dt(data).getDay()!==g)dubbi.push(`Nel messaggio c'è scritto ${w[1]}, ma la data letta è ${fmtD(data)}.`);
+    t=t.replace(w[1],' ');
+  }
+  if(!data)via(/\b(?:il|per il|giorno)\s+(\d{1,2})\b/,m=>{for(let k=0;k<62;k++){const x=piu(base,k);if(dt(x).getDate()===+m[1]){data=x;return true}}return false});
+  const ferme=['con','alla','all','confettura','per','del','2','0'];
+  const radici=n=>[...new Set(norm(n).split(/[^a-z0-9]+/).filter(x=>x.length>3&&!ferme.includes(x)).map(x=>x.slice(0,5)))];
+  const lista=db.prodotti.map(p=>({p,r:radici(p.nome)})),df={};
+  for(const l of lista)for(const r of l.r)df[r]=(df[r]||0)+1;
+  const righe=[],allergie=[];
+  for(const frase of t.split(/[.!?\n]+/)){
+    let all=false;
+    for(const pezzo of frase.split(/[,;]+/)){
+      if(/allerg|intoller|celiac|senza (glutine|lattosio|uova|frutta secca)/.test(pezzo)||all&&!/\d/.test(pezzo)){all=true;allergie.push(pezzo.trim());continue}
+      all=false;
+      for(const s of pezzo.split(/\s(?:e|ed|piu)\s|\+|(?=\s\d+\s*(?:x\s*)?[a-z])/)){
+        const parole=s.split(/[^a-z0-9]+/).filter(Boolean),rad=new Set(parole.filter(x=>x.length>3).map(x=>x.slice(0,5)));
+        const voti=lista.map(l=>({p:l.p,v:l.r.reduce((n,r)=>n+(rad.has(r)?1/df[r]:0),0)})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+        if(!voti.length)continue;
+        const nq=parole.find(x=>/^\d+$/.test(x)||NUM[x]),q=nq?(NUM[nq]||+nq):0;
+        if(voti[1]&&voti[1].v===voti[0].v){dubbi.push(`Prodotto non chiaro: «${s.trim()}». Aggiungilo a mano.`);continue}
+        const gia=righe.find(r=>r.prod===voti[0].p.id);
+        if(gia){if(q)gia.qta+=q;continue}
+        if(!q)dubbi.push(`Quantità non indicata per ${voti[0].p.nome}: ho messo 1.`);
+        righe.push({prod:voti[0].p.id,qta:q||1});
+      }
+    }
+  }
+  const c=testo.match(/\b(?:[Ss]ono|[Mm]i chiamo|[Aa] nome(?: di)?)\s+(\p{Lu}[\p{L}'’]+(?:\s\p{Lu}[\p{L}'’]+){0,2})/u),tel=testo.match(/(?:\+39\s?)?\b3\d{2}[\s.-]?\d{3}[\s.-]?\d{3,4}\b/);
+  if(!data)dubbi.push('Data di ritiro non trovata.');
+  if(!righe.length&&!dubbi.some(d=>d.startsWith('Prodotto')))dubbi.push('Nessun prodotto riconosciuto.');
+  return{ordine:{cliente:c?c[1]:'',telefono:tel?tel[0]:'',fonte:'whatsapp',data,ora,righe,allergie:allergie.join(', '),note:'',originale:testo,stato:'bozza',scarico:null},dubbi};
+}
+/* CSV: ricetta;resa;ingrediente;quantita;unita */
+function importaRicette(txt){
+  const righe=txt.replace(/^\uFEFF/,'').split(/\r?\n/).filter(r=>r.trim()),err=[],ric=new Map();
+  const sep=(righe[0]||'').includes(';')?';':(righe[0]||'').includes('\t')?'\t':',';
+  righe.forEach((r,n)=>{
+    const c=r.split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
+    if(n===0&&/ricetta/i.test(c[0]))return;
+    let[nome,resa,ingr,q,u]=c;resa=numIt(resa);q=numIt(q);u=(u||'').toLowerCase();
+    const conv={g:['g',1],gr:['g',1],kg:['g',1000],ml:['ml',1],l:['ml',1000],pz:['pz',1]}[u];
+    if(!nome||!ingr||!(resa>0)||!(q>0)||!conv){err.push(`riga ${n+1}`);return}
+    const k=norm(nome);if(!ric.has(k))ric.set(k,{nome,resa,ing:[]});
+    ric.get(k).ing.push({nome:ingr,qta:q*conv[1],unita:conv[0]});
+  });
+  for(const r of ric.values())for(const x of r.ing){const e=db.ingredienti.find(i=>norm(i.nome)===norm(x.nome));if(e&&e.unita!==x.unita)err.push(`${x.nome} è in ${e.unita} a magazzino`)}
+  if(err.length||!ric.size)return{errore:err.length?'File non importato. Da correggere: '+err.slice(0,5).join(', '):'Il file non contiene ricette.'};
+  let nuovi=0;
+  for(const r of ric.values()){
+    const somma=new Map();
+    for(const x of r.ing){
+      let e=db.ingredienti.find(i=>norm(i.nome)===norm(x.nome));
+      if(!e){e={id:uid(),nome:x.nome,unita:x.unita,scorta:0,minimo:0,scadenza:''};db.ingredienti.push(e);nuovi++}
+      somma.set(e.id,(somma.get(e.id)||0)+x.qta);
+    }
+    const ingredienti=[...somma].map(([ing,qta])=>({ing,qta}));
+    const p=db.prodotti.find(p=>norm(p.nome)===norm(r.nome));
+    if(p)Object.assign(p,{resa:r.resa,ingredienti,esempio:false});else db.prodotti.push({id:uid(),nome:r.nome,prezzo:0,resa:r.resa,ingredienti,note:'',esempio:false});
+  }
+  return{ricette:ric.size,nuovi};
+}
+
+/* ---------- schermate ---------- */
+const VISTE={calendario:'Calendario',ordini:'Ordini',ricette:'Ricettario',magazzino:'Magazzino',consumi:'Consumi'};
+const st={vista:'calendario',mese:oggi().slice(0,7),giorno:oggi(),filtro:'aperti',cerca:'',da:oggi(),a:piu(oggi(),7),bozze:false,wa:''};
+const nomi=o=>o.righe.map(r=>`${r.qta} × ${prod(r.prod)?.nome||'prodotto eliminato'}`).join(', ');
+const totale=o=>o.righe.reduce((n,r)=>n+(prod(r.prod)?.prezzo||0)*r.qta,0);
+const perData=(a,b)=>(a.data||'9999').localeCompare(b.data||'9999')||(a.ora||'99').localeCompare(b.ora||'99');
+const PROSSIMO={bozza:['confermato','Conferma'],confermato:['pronto','Segna pronto'],pronto:['ritirato','Segna ritirato']};
+function scheda(o,conData){
+  const n=PROSSIMO[o.stato];
+  return`<article class="ord"><header><button class="link" data-act="ordine" data-id="${esc(o.id)}">${esc(o.cliente||'Cliente da indicare')}</button><span><span class="tag ${esc(o.stato)}">${STATI[o.stato]}</span></span></header>
+  <p>${conData?`<b class="${o.data&&o.data<oggi()&&!fatto(o.stato)&&o.stato!=='annullato'?'warn':''}">${o.data?esc(quando(o.data)):'Data da indicare'}</b> `:''}${o.ora?`ore ${esc(o.ora)}`:'orario da concordare'}</p>
+  <p>${esc(nomi(o))||'<span class="warn">Nessun prodotto</span>'}</p>${o.allergie?`<p class="warn">Attenzione: ${esc(o.allergie)}</p>`:''}${o.note?`<p class="small">${esc(o.note)}</p>`:''}
+  <p class="muted small">${FONTI[o.fonte]}, ${eur(totale(o))}</p>${n?`<div class="row"><button class="btn" data-act="avanza" data-id="${esc(o.id)}">${n[1]}</button></div>`:''}</article>`;
+}
+const UI={
+calendario(){
+  const[y,m]=st.mese.split('-').map(Number),p=new Date(y,m-1,1),start=piu(iso(p),-((p.getDay()+6)%7)),nG=new Date(y,m,0).getDate(),celle=Math.ceil(((p.getDay()+6)%7+nG)/7)*7;
+  const vivi=db.ordini.filter(o=>!['bozza','annullato'].includes(o.stato)).sort(perData);
+  let g='';
+  for(let k=0;k<celle;k++){
+    const d=piu(start,k),os=vivi.filter(o=>o.data===d);
+    g+=`<button class="day ${d.slice(0,7)!==st.mese?'out':''} ${dt(d).getDay()===1?'chiuso':''} ${d===oggi()?'oggi':''} ${d===st.giorno?'sel':''}" data-act="giorno" data-d="${d}" aria-pressed="${d===st.giorno}" aria-label="${esc(fmtD(d,{weekday:'long',day:'numeric',month:'long'}))}, ${os.length} ordini"><span class="n">${dt(d).getDate()}</span>${os.length?`<span class="cnt">${os.length}</span>`:''}${os.slice(0,3).map(o=>`<span class="chip ${fatto(o.stato)?'fatto':''}">${esc(o.ora)} ${esc(o.cliente)}</span>`).join('')}${os.length>3?`<span class="chip">altri ${os.length-3}</span>`:''}</button>`;
+  }
+  const delG=vivi.filter(o=>o.data===st.giorno);
+  const pross=vivi.filter(o=>o.stato==='confermato'&&o.data<=piu(oggi(),7)&&o.data!==st.giorno);
+  const scad=db.ingredienti.filter(i=>i.scadenza&&i.scorta>0&&i.scadenza<=piu(oggi(),10)).sort((a,b)=>a.scadenza.localeCompare(b.scadenza));
+  const t=p.toLocaleDateString('it-IT',{month:'long',year:'numeric'});
+  return`<div class="head"><h1>${t[0].toUpperCase()+t.slice(1)}</h1><div class="row"><button class="btn" data-act="mese" data-n="-1">Precedente</button><button class="btn" data-act="mese" data-n="0">Oggi</button><button class="btn" data-act="mese" data-n="1">Successivo</button><button class="btn p" data-act="nuovo">Nuovo ordine</button></div></div>
+  <div class="cols"><div class="cal">${['Lun','Mar','Mer','Gio','Ven','Sab','Dom'].map(x=>`<div class="g">${x}</div>`).join('')}${g}</div>
+  <aside><section><h2>${esc(quando(st.giorno))}</h2><div class="gap" style="margin-top:10px">${delG.map(o=>scheda(o)).join('')||`<p class="muted">${dt(st.giorno).getDay()===1?'Lunedì, laboratorio chiuso.':'Nessun ordine in questo giorno.'}</p>`}</div></section>
+  <section><h2>Prossime scadenze</h2><p class="muted small">Ordini da preparare entro 7 giorni</p>${pross.map(o=>scheda(o,1)).join('')||'<p>Nient’altro da preparare.</p>'}</section>
+  ${scad.length?`<section><h2>Ingredienti in scadenza</h2>${scad.map(i=>`<p class="ord"><b>${esc(i.nome)}</b>, ${fmtQ(i.scorta,i.unita)}<br><span class="${i.scadenza<oggi()?'warn':'muted'}">${i.scadenza<oggi()?'Scaduto il':'Scade il'} ${fmtD(i.scadenza,{day:'numeric',month:'long'})}</span></p>`).join('')}</section>`:''}</aside></div>`;
+},
+ordini(){
+  const f={aperti:o=>['confermato','pronto'].includes(o.stato),tutti:o=>o.stato!=='bozza',chiusi:o=>['ritirato','annullato'].includes(o.stato)}[st.filtro];
+  const c=norm(st.cerca),b=db.ordini.filter(o=>o.stato==='bozza').sort(perData);
+  const l=db.ordini.filter(f).filter(o=>!c||norm([o.cliente,o.telefono,nomi(o)].join(' ')).includes(c)).sort(perData);
+  return`<div class="head"><h1>Ordini</h1><button class="btn p" data-act="nuovo">Nuovo ordine</button></div>
+  <section class="wa"><h2>Leggi un messaggio WhatsApp</h2><p class="small" style="margin:6px 0 10px">Incolla il messaggio: ne ricavo una bozza da controllare prima che entri in calendario. Funziona meglio con i messaggi del <a href="ordina.html" target="_blank" rel="noopener">modulo per i clienti</a>.</p><label for="wa" class="small">Messaggio</label><textarea id="wa" rows="3" placeholder="Ciao, sono Laura! Vorrei 2 crostate all’albicocca per sabato alle 10">${esc(st.wa)}</textarea><div class="row" style="margin-top:10px"><button class="btn p" data-act="leggi">Crea bozza</button></div></section>
+  ${b.length?`<h2>Da confermare</h2>${b.map(o=>scheda(o,1)).join('')}<div class="gap"></div>`:''}
+  <div class="row filters" style="margin-bottom:12px"><label for="filtro">Mostra</label><select id="filtro"><option value="aperti">Aperti</option><option value="chiusi">Ritirati e annullati</option><option value="tutti">Tutti</option></select><input id="cerca" type="search" aria-label="Cerca ordine" placeholder="Cerca cliente o prodotto" value="${esc(st.cerca)}"></div>
+  <div class="scroll"><table class="st"><thead><tr><th>Ritiro</th><th>Cliente</th><th>Prodotti</th><th>Origine</th><th>Stato</th><th class="num">Totale</th></tr></thead><tbody>${l.map(o=>`<tr><td data-l="Ritiro" class="${o.stato==='confermato'&&o.data<oggi()?'warn':''}">${esc(fmtD(o.data))} ${esc(o.ora)}</td><td data-l="Cliente"><button class="link" data-act="ordine" data-id="${esc(o.id)}">${esc(o.cliente)}</button></td><td data-l="Prodotti">${esc(nomi(o))}${o.allergie?` <span class="warn">${esc(o.allergie)}</span>`:''}</td><td data-l="Origine">${FONTI[o.fonte]}</td><td data-l="Stato"><span class="tag ${esc(o.stato)}">${STATI[o.stato]}</span></td><td data-l="Totale" class="num">${eur(totale(o))}</td></tr>`).join('')}</tbody></table></div>${l.length?'':'<p class="gap muted">Nessun ordine trovato.</p>'}`;
+},
+ricette(){
+  return`<div class="head"><h1>Ricettario</h1><div class="row"><button class="btn" data-act="modello">Scarica modello CSV</button><button class="btn" data-act="caricacsv">Carica ricette da CSV</button><button class="btn p" data-act="ricetta">Nuova ricetta</button></div></div>
+  <div class="ricette">${db.prodotti.map(p=>`<article class="ric"><h3>${esc(p.nome)}</h3><p class="muted small">Dose per ${nf(p.resa)} pezzi, ${eur(p.prezzo)} al pezzo</p>${p.esempio?'<p class="small warn">Dosi di esempio, da sostituire</p>':''}<ul>${p.ingredienti.map(i=>`<li><span>${esc(ing(i.ing)?.nome)}</span><span class="num">${fmtQ(i.qta,ing(i.ing)?.unita)}</span></li>`).join('')||'<li class="warn">Nessun ingrediente: non entra nei consumi</li>'}</ul>${p.note?`<p class="small" style="white-space:pre-wrap">${esc(p.note)}</p>`:''}<button class="btn" data-act="ricetta" data-id="${esc(p.id)}">Modifica</button></article>`).join('')||'<p>Nessuna ricetta. Creane una o carica un file CSV.</p>'}</div>`;
+},
+magazzino(){
+  const l=[...db.ingredienti].sort((a,b)=>(a.scorta>=a.minimo)-(b.scorta>=b.minimo)||a.nome.localeCompare(b.nome)),n=l.filter(i=>i.scorta<i.minimo).length;
+  return`<div class="head"><div><h1>Magazzino</h1><p class="${n?'warn':'ok'}">${n?`${n} ${n===1?'ingrediente':'ingredienti'} sotto la scorta minima`:'Tutte le scorte sono sopra il minimo'}</p></div><button class="btn p" data-act="ingrediente">Nuovo ingrediente</button></div>
+  <div class="scroll"><table class="st"><thead><tr><th>Ingrediente</th><th class="num">Scorta</th><th class="num">Minimo</th><th>Scadenza</th><th>Movimenti</th></tr></thead><tbody>${l.map(i=>`<tr><td data-l="Ingrediente"><button class="link" data-act="ingrediente" data-id="${esc(i.id)}">${esc(i.nome)}</button></td><td data-l="Scorta" class="num ${i.scorta<i.minimo?'warn':''}">${fmtQ(i.scorta,i.unita)}</td><td data-l="Minimo" class="num">${fmtQ(i.minimo,i.unita)}</td><td data-l="Scadenza" class="${i.scadenza&&i.scadenza<oggi()?'warn':''}">${i.scadenza?fmtD(i.scadenza,{day:'numeric',month:'short',year:'numeric'}):'Non indicata'}</td><td data-l="Movimenti"><button class="btn" data-act="movimento" data-id="${esc(i.id)}">Carico / scarico</button></td></tr>`).join('')}</tbody></table></div>
+  <p class="muted small gap">Le scorte scendono da sole quando un ordine viene segnato come pronto.</p>`;
+},
+consumi(){
+  const ok=st.da&&st.a&&st.da<=st.a,f=ok?fabbisogno(st.da,st.a,st.bozze):{righe:[],pezzi:{}},m=f.righe.filter(r=>r.resta<-1e-6);
+  const vuote=Object.keys(f.pezzi).map(prod).filter(p=>p&&!p.ingredienti.length);
+  return`<div class="head"><div><h1>Consumi per data</h1><p class="${m.length?'warn':'muted'}">${!ok?'Controlla le date: l’inizio deve venire prima della fine.':m.length?`${m.length===1?'Manca 1 ingrediente':`Mancano ${m.length} ingredienti`} per completare gli ordini`:f.righe.length?'Le scorte bastano per tutti gli ordini del periodo':'Nessun ordine da preparare nel periodo'}</p></div>${m.length?'<button class="btn p" data-act="spesa">Copia lista della spesa</button>':''}</div>
+  <div class="row filters" style="margin-bottom:20px"><label>Dal <input type="date" id="da" value="${st.da}"></label><label>Al <input type="date" id="a" value="${st.a}"></label><label class="in" style="align-self:end"><input type="checkbox" id="bozze" ${st.bozze?'checked':''}>Includi ordini da confermare</label></div>
+  ${vuote.length?`<p class="warn">Senza ricetta, non conteggiati: ${esc(vuote.map(p=>p.nome).join(', '))}</p>`:''}
+  ${f.righe.length?`<h2>Da produrre</h2><p style="margin:8px 0 24px">${Object.entries(f.pezzi).map(([k,q])=>`${q} × ${esc(prod(k)?.nome||'prodotto eliminato')}`).join('<br>')}</p>
+  <div class="scroll"><table class="st"><thead><tr><th>Ingrediente</th><th>Consumo per giorno</th><th class="num">Serve</th><th class="num">Già impegnato</th><th class="num">In magazzino</th><th class="num">Resta</th></tr></thead><tbody>${f.righe.map(r=>`<tr><td data-l="Ingrediente"><b>${esc(r.i.nome)}</b></td><td data-l="Per giorno" class="small">${Object.entries(r.giorni).map(([d,q])=>`<span style="white-space:nowrap">${fmtD(d,{weekday:'short',day:'numeric'})}: ${fmtQ(q,r.i.unita)}</span>`).join(', ')}</td><td data-l="Serve" class="num">${fmtQ(r.serve,r.i.unita)}</td><td data-l="Già impegnato" class="num">${fmtQ(r.prima,r.i.unita)}</td><td data-l="In magazzino" class="num">${fmtQ(r.i.scorta,r.i.unita)}</td><td data-l="Resta" class="num ${r.resta<-1e-6?'warn':'ok'}">${r.resta<-1e-6?`mancano ${fmtQ(-r.resta,r.i.unita)}<br><span class="small">dal ${fmtD(r.manca)}</span>`:fmtQ(r.resta,r.i.unita)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="muted small gap">Contano gli ordini confermati e non ancora pronti. «Già impegnato» è ciò che serve agli ordini aperti con ritiro precedente al periodo. Consumo proporzionale ai pezzi, senza arrotondare all’impasto intero.</p>`:''}`;
+}};
+function render(){
+  const b=db.ordini.filter(o=>o.stato==='bozza').length;
+  $('#nav').innerHTML=Object.entries(VISTE).map(([k,v])=>`<button data-act="vista" data-v="${k}" ${k===st.vista?'aria-current="page"':''}>${v}${k==='ordini'&&b?`<span class="badge" title="Da confermare">${b}</span>`:''}</button>`).join('');
+  $('#demo').textContent=db.demo?'Dati di prova: ordini, dosi e scorte sono inventati. I dati restano solo in questo browser.':'I dati restano solo in questo browser: scarica spesso un backup.';
+  $('#main').innerHTML=UI[st.vista]();
+  if($('#filtro'))$('#filtro').value=st.filtro;
+}
+
+/* ---------- finestre ---------- */
+const apri=h=>{$('#dlg').innerHTML=h;if(!$('#dlg').open)$('#dlg').showModal()};
+const chiudi=()=>$('#dlg').close();
+const piede=(del,ok='Salva')=>`<div class="foot"><div>${del?`<button type="button" class="btn danger" data-act="${del}">Elimina</button>`:''}</div><div class="row"><button type="button" class="btn" data-act="chiudi">Annulla</button><button class="btn p">${ok}</button></div></div>`;
+let cur=null;
+const rigaO=r=>`<div class="line"><select class="rp" aria-label="Prodotto"><option value="">Scegli prodotto</option>${db.prodotti.map(p=>`<option value="${esc(p.id)}" ${p.id===r?.prod?'selected':''}>${esc(p.nome)}</option>`).join('')}</select><input class="rq" type="number" min="1" step="1" aria-label="Quantità" value="${esc(r?.qta??1)}"><button type="button" class="btn" data-act="togli" aria-label="Togli riga">×</button></div>`;
+const rigaI=r=>`<div class="line"><select class="rp" aria-label="Ingrediente"><option value="">Scegli ingrediente</option>${db.ingredienti.map(i=>`<option value="${esc(i.id)}" ${i.id===r?.ing?'selected':''}>${esc(i.nome)} (${i.unita})</option>`).join('')}</select><input class="rq" type="number" min="0" step="any" aria-label="Quantità" value="${esc(r?.qta??'')}"><button type="button" class="btn" data-act="togli" aria-label="Togli riga">×</button></div>`;
+/* Righe con quantità valida, doppioni sommati; null se una riga è incompleta */
+function leggiRighe(chiave){
+  const m=new Map();
+  for(const l of document.querySelectorAll('#righe .line')){const k=l.querySelector('.rp').value,q=Number(l.querySelector('.rq').value);if(!k)continue;if(!(q>0))return null;m.set(k,(m.get(k)||0)+q)}
+  return[...m].map(([k,qta])=>({[chiave]:k,qta}));
+}
+function finOrdine(o,dubbi=[]){
+  cur=o;
+  apri(`<form id="fo"><h2 id="dlgt">${o.id?'Ordine':'Nuovo ordine'}</h2>${o.originale?`<blockquote>${esc(o.originale)}</blockquote>`:''}${dubbi.length?`<div class="warn">${dubbi.map(d=>`<p>${esc(d)}</p>`).join('')}</div>`:''}
+  <div class="two"><label>Cliente<input id="oc" required value="${esc(o.cliente)}"></label><label>Telefono<input id="ot" type="tel" value="${esc(o.telefono)}"></label><label>Data di ritiro<input id="od" type="date" value="${esc(o.data)}"></label><label>Ora<input id="oo" type="time" value="${esc(o.ora)}"></label></div><p class="warn" id="av">${esc(avvisoOrario(o.data,o.ora))}</p>
+  <div><b>Prodotti</b><div id="righe">${(o.righe.length?o.righe:[null]).map(rigaO).join('')}</div><button type="button" class="btn" style="margin-top:8px" data-act="addo">Aggiungi prodotto</button></div>
+  <label>Allergie e intolleranze<input id="oa" value="${esc(o.allergie)}"></label><label>Note<textarea id="on" rows="2">${esc(o.note)}</textarea></label>
+  <div class="two"><label>Origine<select id="of">${Object.entries(FONTI).map(([k,v])=>`<option value="${k}" ${k===o.fonte?'selected':''}>${v}</option>`).join('')}</select></label><label>Stato<select id="os">${Object.entries(STATI).map(([k,v])=>`<option value="${k}" ${k===o.stato?'selected':''}>${v}</option>`).join('')}</select></label></div>${piede(o.id&&'delo')}</form>`);
+}
+function finRicetta(p){
+  cur=p;
+  apri(`<form id="fr"><h2 id="dlgt">${p.id?'Modifica ricetta':'Nuova ricetta'}</h2><label>Nome<input id="rn" required value="${esc(p.nome)}"></label><div class="two"><label>Pezzi ottenuti con questa dose<input id="rr" type="number" min="1" step="any" required value="${esc(p.resa)}"></label><label>Prezzo al pezzo (€)<input id="rz" type="number" min="0" step="0.01" required value="${esc(p.prezzo)}"></label></div>
+  <div><b>Ingredienti</b><div id="righe">${(p.ingredienti.length?p.ingredienti:[null]).map(rigaI).join('')}</div><button type="button" class="btn" style="margin-top:8px" data-act="addi">Aggiungi ingrediente</button><p class="muted small">Se un ingrediente non c’è, aggiungilo prima in Magazzino.</p></div><label>Procedimento e note<textarea id="rt" rows="4">${esc(p.note)}</textarea></label>${piede(p.id&&'delr')}</form>`);
+}
+function finIngrediente(i){
+  cur=i;
+  apri(`<form id="fi"><h2 id="dlgt">${i.id?'Modifica ingrediente':'Nuovo ingrediente'}</h2><label>Nome<input id="in" required value="${esc(i.nome)}"></label><div class="two"><label>Unità<select id="iu" ${i.id?'disabled':''}>${[['g','grammi'],['ml','millilitri'],['pz','pezzi']].map(([k,v])=>`<option value="${k}" ${k===i.unita?'selected':''}>${v}</option>`).join('')}</select></label><label>Scadenza più vicina<input id="is" type="date" value="${esc(i.scadenza)}"></label><label>Scorta attuale<input id="iq" type="number" step="any" required value="${esc(Math.round(i.scorta*100)/100)}"></label><label>Scorta minima<input id="im" type="number" min="0" step="any" required value="${esc(i.minimo)}"></label></div>${piede(i.id&&'deli')}</form>`);
+}
+const nuovoO=d=>({cliente:'',telefono:'',fonte:'manuale',data:d>=oggi()?d:oggi(),ora:'',righe:[],allergie:'',note:'',originale:'',stato:'confermato',scarico:null});
+const scarica=(nome,txt,tipo)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:tipo}));a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+const scegliFile=(accept,fn)=>{const f=document.createElement('input');f.type='file';f.accept=accept;f.onchange=async()=>{if(f.files[0])fn(await f.files[0].text())};f.click()};
+const fine=m=>{save();if($('#dlg').open)chiudi();render();if(m)toast(m)};
+
+const AZ={
+  vista(e){st.vista=e.v;render();scrollTo(0,0)},
+  mese(e){if(e.n==='0'){st.mese=oggi().slice(0,7);st.giorno=oggi()}else{const[y,m]=st.mese.split('-').map(Number);st.mese=iso(new Date(y,m-1+ +e.n,1)).slice(0,7)}render()},
+  giorno(e){st.giorno=e.d;st.mese=e.d.slice(0,7);render();$(`[data-d="${e.d}"]`)?.focus({preventScroll:true})},
+  nuovo(){finOrdine(nuovoO(st.vista==='calendario'?st.giorno:oggi()))},
+  ordine(e){finOrdine(ord(e.id))},
+  avanza(e){const o=ord(e.id);if(o.stato==='bozza'){const d=[];if(!o.data)d.push('Indica la data di ritiro.');if(!o.righe.length)d.push('Aggiungi almeno un prodotto.');if(!o.cliente)d.push('Indica il cliente.');if(d.length)return finOrdine(o,d)}
+    o.stato=PROSSIMO[o.stato][0];allineaScorte(o);fine(`${o.cliente}: ${STATI[o.stato].toLowerCase()}`)},
+  leggi(){if(!st.wa.trim())return toast('Incolla prima un messaggio.');const r=leggi(st.wa);finOrdine(r.ordine,r.dubbi)},
+  chiudi,
+  togli(e,b){b.closest('.line').remove()},
+  addo(){$('#righe').insertAdjacentHTML('beforeend',rigaO())},addi(){$('#righe').insertAdjacentHTML('beforeend',rigaI())},
+  delo(){if(confirm('Eliminare questo ordine?')){cur.stato='annullato';allineaScorte(cur);db.ordini=db.ordini.filter(o=>o!==cur);fine('Ordine eliminato')}},
+  ricetta(e){finRicetta(e.id?prod(e.id):{nome:'',prezzo:0,resa:1,ingredienti:[],note:''})},
+  delr(){if(db.ordini.some(o=>o.righe.some(r=>r.prod===cur.id)))return alert('Non si può eliminare: è presente in alcuni ordini.');if(confirm('Eliminare questa ricetta?')){db.prodotti=db.prodotti.filter(p=>p!==cur);fine('Ricetta eliminata')}},
+  ingrediente(e){finIngrediente(e.id?ing(e.id):{nome:'',unita:'g',scorta:0,minimo:0,scadenza:''})},
+  deli(){const u=db.prodotti.filter(p=>p.ingredienti.some(x=>x.ing===cur.id));if(u.length)return alert('Non si può eliminare: è usato in '+u.map(p=>p.nome).join(', '));if(confirm('Eliminare questo ingrediente?')){db.ingredienti=db.ingredienti.filter(i=>i!==cur);fine('Ingrediente eliminato')}},
+  movimento(e){cur=ing(e.id);apri(`<form id="fm"><h2 id="dlgt">${esc(cur.nome)}</h2><p>In magazzino: ${fmtQ(cur.scorta,cur.unita)}</p><div class="two"><label>Tipo<select id="mt"><option value="1">Carico (acquisto)</option><option value="-1">Scarico (uso o scarto)</option></select></label><label>Quantità (${cur.unita})<input id="mq" type="number" min="0" step="any" required></label></div>${piede('','Registra')}</form>`)},
+  modello(){scarica('modello-ricette.csv','\uFEFFricetta;resa;ingrediente;quantita;unita\r\nCrostata di prova;4;Farina 00;1;kg\r\nCrostata di prova;4;Uova;4;pz\r\n','text/csv')},
+  caricacsv(){scegliFile('.csv,.txt',t=>{const r=importaRicette(t);r.errore?alert(r.errore):fine(`${r.ricette} ricette caricate, ${r.nuovi} ingredienti nuovi a magazzino`)})},
+  async spesa(){const t=fabbisogno(st.da,st.a,st.bozze).righe.filter(r=>r.resta<-1e-6).map(r=>`${r.i.nome}: ${fmtQ(-r.resta,r.i.unita)}`).join('\n');try{await navigator.clipboard.writeText(t);toast('Lista copiata')}catch(e){prompt('Copia la lista:',t)}},
+  dati(){apri(`<h2 id="dlgt">Dati e backup</h2><p style="margin:10px 0 16px">I dati sono salvati solo in questo browser. Il backup contiene i dati dei clienti: conservalo con cura.</p><div style="display:grid;gap:8px"><button class="btn p" data-act="backup">Scarica backup</button><button class="btn" data-act="ripristina">Ripristina da backup</button><button class="btn" data-act="svuota">Inizia da zero, tieni i prodotti</button><button class="btn" data-act="esempi">Rimetti i dati di prova</button><button class="btn" data-act="chiudi">Chiudi</button></div>`)},
+  backup(){scarica(`backup-pasticceria-${oggi()}.json`,JSON.stringify(db,null,1),'application/json')},
+  ripristina(){scegliFile('.json',t=>{let d;try{d=JSON.parse(t)}catch(e){}if(!valido(d))return alert('Questo file non è un backup valido.');if(confirm('Sostituire tutti i dati attuali con quelli del backup?')){db=d;fine('Backup ripristinato')}})},
+  svuota(){if(confirm('Cancellare tutti gli ordini e azzerare le scorte? Le ricette restano.')){db.ordini=[];db.ingredienti.forEach(i=>{i.scorta=0;i.scadenza=''});db.demo=false;fine('Pronto per i dati veri')}},
+  esempi(){if(confirm('Sostituire tutti i dati attuali con quelli di prova?')){db=esempi();fine('Dati di prova ripristinati')}}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)AZ[b.dataset.act](b.dataset,b)});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.id==='wa')st.wa=t.value;
+  if(t.id==='cerca'){st.cerca=t.value;const p=t.selectionStart;render();$('#cerca').focus();$('#cerca').setSelectionRange(p,p)}
+  if(t.id==='od'||t.id==='oo')$('#av').textContent=avvisoOrario($('#od').value,$('#oo').value);
+});
+document.addEventListener('change',e=>{const t=e.target;if(t.id==='filtro')st.filtro=t.value;else if(t.id==='da')st.da=t.value;else if(t.id==='a')st.a=t.value;else if(t.id==='bozze')st.bozze=t.checked;else return;render()});
+document.addEventListener('submit',e=>{
+  e.preventDefault();const v=id=>$('#'+id).value.trim(),id=e.target.id;
+  if(id==='fo'){
+    const righe=leggiRighe('prod'),stato=v('os');
+    if(!righe)return alert('Controlla le quantità dei prodotti.');
+    if(stato!=='bozza'&&stato!=='annullato'&&(!righe.length||!v('od')))return alert('Per confermare servono la data di ritiro e almeno un prodotto.');
+    const nuovo=!cur.id;
+    /* le scorte si ricalcolano solo se cambiano prodotti o stato */
+    const tocca=nuovo||JSON.stringify(righe)!==JSON.stringify(cur.righe)||fatto(stato)!==fatto(cur.stato);
+    Object.assign(cur,{cliente:v('oc'),telefono:v('ot'),data:v('od'),ora:v('oo'),righe,allergie:v('oa'),note:v('on'),fonte:v('of'),stato});
+    if(nuovo){cur.id=uid();db.ordini.push(cur);if(cur.originale)st.wa=''}
+    if(tocca)allineaScorte(cur);
+    if(cur.data){st.giorno=cur.data;st.mese=cur.data.slice(0,7)}
+    fine(stato==='bozza'?'Bozza salvata: è tra gli ordini da confermare':'Ordine salvato');
+  }else if(id==='fr'){
+    const ingredienti=leggiRighe('ing');if(!ingredienti)return alert('Controlla le quantità degli ingredienti.');
+    const cambia=JSON.stringify(ingredienti)!==JSON.stringify(cur.ingredienti)||+v('rr')!==cur.resa;
+    Object.assign(cur,{nome:v('rn'),resa:+v('rr'),prezzo:+v('rz'),note:v('rt'),ingredienti,esempio:cur.esempio&&!cambia});
+    if(!cur.id){cur.id=uid();db.prodotti.push(cur)}fine('Ricetta salvata');
+  }else if(id==='fi'){
+    if(db.ingredienti.some(i=>i!==cur&&norm(i.nome)===norm(v('in'))))return alert('Esiste già un ingrediente con questo nome.');
+    Object.assign(cur,{nome:v('in'),unita:v('iu'),scadenza:v('is'),scorta:+v('iq'),minimo:+v('im')});
+    if(!cur.id){cur.id=uid();db.ingredienti.push(cur)}fine('Ingrediente salvato');
+  }else if(id==='fm'){cur.scorta+=+v('mt')*+v('mq');fine('Movimento registrato')}
+});
+window.__app={leggi,fabbisogno,importaRicette,get db(){return db}};
+render();
+}
+</script>
+</body>
+</html>
